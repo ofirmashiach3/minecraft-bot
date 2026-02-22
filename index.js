@@ -1,0 +1,576 @@
+const mineflayer = require('mineflayer');
+const { pathfinder, Movements, goals } = require('mineflayer-pathfinder');
+const pvp = require('mineflayer-pvp').plugin;
+const collectBlock = require('mineflayer-collectblock').plugin;
+
+// ============ CONFIG ============
+const config = {
+    host: 'LbTn.aternos.me',
+    port: 25565,
+    username: 'dream',
+    auth: 'offline',
+    version: false
+};
+
+const LEADER_NAME = 'ofir1235';
+
+// NPCs or entities to ignore (won't attack these)
+const IGNORE_NAMES = new Set(['1146']);
+
+// Passive mobs - don't attack these
+const PASSIVE_MOBS = new Set([
+    'salmon', 'cod', 'tropical_fish', 'pufferfish', 'squid', 'glow_squid',
+    'cow', 'pig', 'sheep', 'chicken', 'horse', 'donkey', 'mule',
+    'rabbit', 'fox', 'cat', 'ocelot', 'parrot', 'wolf', 'bat',
+    'turtle', 'dolphin', 'bee', 'axolotl', 'goat', 'frog',
+    'villager', 'wandering_trader', 'iron_golem', 'snow_golem',
+    'allay', 'strider', 'tadpole', 'camel', 'sniffer', 'armadillo'
+]);
+
+const HOSTILE_MOBS = new Set([
+    'zombie', 'skeleton', 'spider', 'cave_spider', 'creeper',
+    'enderman', 'witch', 'slime', 'magma_cube', 'blaze',
+    'ghast', 'wither_skeleton', 'piglin_brute', 'vindicator',
+    'evoker', 'ravager', 'pillager', 'drowned', 'husk',
+    'stray', 'phantom', 'vex', 'guardian', 'elder_guardian',
+    'hoglin', 'zoglin', 'piglin', 'warden', 'silverfish',
+    'endermite', 'shulker', 'zombie_villager', 'wither',
+    'breeze', 'bogged'
+]);
+
+// ============ HELPERS ============
+function isHostile(entity) {
+    if (!entity || !entity.isValid) return false;
+    const name = (entity.name || '').toLowerCase();
+    if (PASSIVE_MOBS.has(name)) return false;
+    if (HOSTILE_MOBS.has(name)) return true;
+    if (entity.type === 'hostile' || entity.type === 'mob') return true;
+    return false;
+}
+
+function isEnemy(entity, botUsername) {
+    if (!entity || !entity.isValid) return false;
+    // Skip ignored NPCs
+    const eName = entity.username || entity.name || '';
+    if (IGNORE_NAMES.has(eName)) return false;
+    if (isHostile(entity)) return true;
+    if (entity.type === 'player' &&
+        entity.username !== LEADER_NAME &&
+        entity.username !== botUsername) return true;
+    return false;
+}
+
+// ============ BOT ============
+function createBot() {
+    console.log(`[Main] Connecting to ${config.host}:${config.port} as ${config.username}...`);
+    const bot = mineflayer.createBot(config);
+
+    bot.loadPlugin(pathfinder);
+    bot.loadPlugin(pvp);
+    bot.loadPlugin(collectBlock);
+
+    let guardTarget = null;
+    let lastAction = 0;
+
+    bot.once('spawn', () => {
+        console.log('[Main] Bot spawned!');
+        console.log(`[Main] Health: ${bot.health}, Food: ${bot.food}`);
+
+        const defaultMove = new Movements(bot);
+        bot.pathfinder.setMovements(defaultMove);
+
+        // Equip best gear after spawning
+        setTimeout(() => tryEquipGear(), 3000);
+
+        // ---- Equip best gear (non-blocking, fire-and-forget) ----
+        function tryEquipGear() {
+            console.log('[Gear] Checking inventory for gear...');
+            const items = bot.inventory.items();
+            console.log(`[Gear] Found ${items.length} items: ${items.map(i => i.name).join(', ')}`);
+
+            const swords = ['netherite_sword', 'diamond_sword', 'iron_sword', 'stone_sword', 'wooden_sword'];
+            const armorMap = {
+                'head': ['netherite_helmet', 'diamond_helmet', 'iron_helmet'],
+                'torso': ['netherite_chestplate', 'diamond_chestplate', 'iron_chestplate'],
+                'legs': ['netherite_leggings', 'diamond_leggings', 'iron_leggings'],
+                'feet': ['netherite_boots', 'diamond_boots', 'iron_boots']
+            };
+
+            // Equip items one at a time with delays to avoid conflicts
+            let delay = 0;
+
+            for (const name of swords) {
+                const item = items.find(i => i.name === name);
+                if (item) {
+                    setTimeout(() => {
+                        bot.equip(item, 'hand').then(() => {
+                            console.log(`[Gear] ⚔️ Equipped ${name}!`);
+                        }).catch(() => { });
+                    }, delay);
+                    delay += 500;
+                    break;
+                }
+            }
+
+            for (const [slot, names] of Object.entries(armorMap)) {
+                for (const name of names) {
+                    const item = items.find(i => i.name === name);
+                    if (item) {
+                        setTimeout(() => {
+                            bot.equip(item, slot).then(() => {
+                                console.log(`[Gear] 🛡️ Equipped ${name}!`);
+                            }).catch(() => { });
+                        }, delay);
+                        delay += 500;
+                        break;
+                    }
+                }
+            }
+
+            const shield = items.find(i => i.name === 'shield');
+            if (shield) {
+                setTimeout(() => {
+                    bot.equip(shield, 'off-hand').then(() => {
+                        console.log('[Gear] 🛡️ Equipped shield!');
+                    }).catch(() => { });
+                }, delay);
+            }
+        }
+
+        // Re-check gear every 30s
+        setInterval(() => tryEquipGear(), 30000);
+
+        // ---- Idle behavior (look around, jump, strafe) ----
+        setInterval(() => {
+            if (bot.pvp && bot.pvp.target) return;
+
+            const r = Math.random();
+            if (r < 0.06) {
+                bot.setControlState('jump', true);
+                setTimeout(() => bot.setControlState('jump', false), 400);
+            } else if (r < 0.15) {
+                bot.look(bot.entity.yaw + (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.8, false);
+            } else if (r < 0.2) {
+                const dir = Math.random() < 0.5 ? 'left' : 'right';
+                bot.setControlState(dir, true);
+                setTimeout(() => bot.setControlState(dir, false), 400);
+            }
+        }, 2500);
+
+        // ---- Wander when idle ----
+        setInterval(() => {
+            if (guardTarget || (bot.pvp && bot.pvp.target)) return;
+
+            if (Math.random() < 0.35) {
+                const pos = bot.entity.position;
+                const tx = pos.x + (Math.random() - 0.5) * 24;
+                const tz = pos.z + (Math.random() - 0.5) * 24;
+                console.log(`[Wander] Going to ${tx.toFixed(0)}, ${tz.toFixed(0)}`);
+                bot.pathfinder.setGoal(new goals.GoalNear(tx, pos.y, tz, 2), true);
+            }
+        }, 7000);
+
+        // ============ MAIN TICK - runs every second ============
+        setInterval(() => {
+            try {
+                const now = Date.now();
+                if (now - lastAction < 800) return;
+                lastAction = now;
+
+                // --- Find leader ---
+                const leader = bot.nearestEntity(e =>
+                    e.type === 'player' &&
+                    e.username === LEADER_NAME &&
+                    e.isValid
+                );
+
+                // --- Update guard target ---
+                if (leader) {
+                    if (!guardTarget) {
+                        console.log(`[Guard] 🛡️ Found leader ${LEADER_NAME}! Guarding.`);
+                    }
+                    guardTarget = leader;
+                } else if (guardTarget && !guardTarget.isValid) {
+                    console.log('[Guard] Leader left. Returning to solo mode.');
+                    guardTarget = null;
+                }
+
+                // --- GUARD MODE ---
+                if (guardTarget && guardTarget.isValid) {
+                    const distToLeader = guardTarget.position.distanceTo(bot.entity.position);
+
+                    // Follow if not fighting
+                    if (!bot.pvp.target) {
+                        if (distToLeader > 6) {
+                            bot.pathfinder.setGoal(new goals.GoalFollow(guardTarget, 3), true);
+                        } else if (distToLeader <= 4) {
+                            bot.pathfinder.setGoal(null);
+                            bot.lookAt(guardTarget.position.offset(0, 1.6, 0), false);
+                        }
+                    }
+
+                    // Find threats near leader
+                    const threat = bot.nearestEntity(e =>
+                        isEnemy(e, bot.username) &&
+                        e.position.distanceTo(guardTarget.position) < 16
+                    );
+
+                    if (threat && !bot.pvp.target) {
+                        const name = threat.username || threat.name || '???';
+                        console.log(`[Guard] ⚔️ Attacking "${name}" near leader!`);
+                        bot.pvp.attack(threat);
+                    }
+                    return;
+                }
+
+                // --- SOLO MODE ---
+                const enemy = bot.nearestEntity(e =>
+                    isEnemy(e, bot.username) &&
+                    e.position.distanceTo(bot.entity.position) < 16
+                );
+
+                if (enemy && !bot.pvp.target) {
+                    const name = enemy.username || enemy.name || '???';
+                    console.log(`[Solo] ⚔️ Attacking "${name}"`);
+                    bot.pathfinder.setGoal(null);
+                    bot.pvp.attack(enemy);
+                }
+
+            } catch (err) {
+                // Silently handle errors to keep the bot running
+            }
+        }, 1000);
+
+        // ---- Combat events ----
+        bot.on('stoppedAttacking', () => {
+            console.log('[Combat] Target down or lost.');
+        });
+
+        bot.on('health', () => {
+            if (bot.health <= 6) {
+                console.log(`[Health] ❤️ Low: ${bot.health.toFixed(1)}`);
+            }
+        });
+
+        // ============ CHAT COMMANDS ============
+        // Anti-spam: queue messages with delay
+        let chatQueue = [];
+        let chatBusy = false;
+        function safeChat(text) {
+            chatQueue.push(text);
+            if (!chatBusy) drainChat();
+        }
+        async function drainChat() {
+            chatBusy = true;
+            while (chatQueue.length > 0) {
+                const msg = chatQueue.shift();
+                try { bot.chat(msg); } catch (e) { }
+                await new Promise(r => setTimeout(r, 1500));
+            }
+            chatBusy = false;
+        }
+
+        // Debounce to prevent duplicate commands
+        let lastCmd = '';
+        let lastCmdTime = 0;
+
+        async function handleCommand(username, rawMessage) {
+            if (username !== LEADER_NAME) return;
+
+            let msg = rawMessage.toLowerCase().trim();
+            msg = msg.replace(/^\[?me\]\s*/i, '').trim();
+            msg = msg.replace(/^>\s*/i, '').trim();
+            if (!msg) return;
+
+            // Debounce: ignore same command within 3 seconds
+            const now = Date.now();
+            if (msg === lastCmd && now - lastCmdTime < 3000) return;
+            lastCmd = msg;
+            lastCmdTime = now;
+
+            console.log(`[CMD] ${username} -> "${msg}"`);
+
+            // ---- HELP ----
+            if (msg === 'help') {
+                safeChat('Commands: help, follow, stay, come, inventory, craft <item>, collect <block>, drop all, attack, status');
+                return;
+            }
+
+            // ---- FOLLOW ----
+            if (msg === 'follow' || msg === 'follow me') {
+                const leader = bot.nearestEntity(e => e.type === 'player' && e.username === LEADER_NAME);
+                if (leader) {
+                    guardTarget = leader;
+                    safeChat('Following you!');
+                    bot.pathfinder.setGoal(new goals.GoalFollow(leader, 3), true);
+                } else {
+                    safeChat("I can't see you!");
+                }
+                return;
+            }
+
+            // ---- STAY ----
+            if (msg === 'stay' || msg === 'stop') {
+                guardTarget = null;
+                bot.pathfinder.setGoal(null);
+                bot.pvp.stop();
+                safeChat('Staying here.');
+                return;
+            }
+
+            // ---- COME ----
+            if (msg === 'come' || msg === 'come here') {
+                const leader = bot.nearestEntity(e => e.type === 'player' && e.username === LEADER_NAME);
+                if (leader) {
+                    safeChat('Coming!');
+                    const pos = leader.position;
+                    bot.pathfinder.setGoal(new goals.GoalNear(pos.x, pos.y, pos.z, 2), true);
+                } else {
+                    safeChat("I can't see you!");
+                }
+                return;
+            }
+
+            // ---- INVENTORY ----
+            if (msg === 'inventory' || msg === 'inv') {
+                const items = bot.inventory.items();
+                if (items.length === 0) {
+                    safeChat('My inventory is empty.');
+                } else {
+                    const list = items.map(i => `${i.name} x${i.count}`).join(', ');
+                    safeChat(`Inventory: ${list}`);
+                }
+                return;
+            }
+
+            // ---- STATUS ----
+            if (msg === 'status') {
+                safeChat(`HP: ${bot.health?.toFixed(1) || '?'} | Food: ${bot.food || '?'} | Items: ${bot.inventory.items().length}`);
+                return;
+            }
+
+            // ---- DROP ALL ----
+            if (msg === 'drop all') {
+                const items = bot.inventory.items();
+                safeChat(`Dropping ${items.length} items...`);
+                for (const item of items) {
+                    try {
+                        await bot.tossStack(item);
+                    } catch (e) { }
+                }
+                safeChat('Done!');
+                return;
+            }
+
+            // ---- ATTACK ----
+            if (msg === 'attack') {
+                const enemy = bot.nearestEntity(e =>
+                    isEnemy(e, bot.username) &&
+                    e.position.distanceTo(bot.entity.position) < 16
+                );
+                if (enemy) {
+                    const name = enemy.username || enemy.name || '???';
+                    safeChat(`Attacking ${name}!`);
+                    bot.pvp.attack(enemy);
+                } else {
+                    safeChat('No enemies nearby.');
+                }
+                return;
+            }
+
+            // ---- COLLECT <block> ----
+            if (msg.startsWith('collect ') || msg.startsWith('get ') || msg.startsWith('mine ')) {
+                const blockName = msg.split(' ').slice(1).join('_');
+                const mcData = require('minecraft-data')(bot.version);
+                const blockType = mcData.blocksByName[blockName];
+                if (!blockType) {
+                    safeChat(`I don't know what "${blockName}" is.`);
+                    return;
+                }
+
+                const block = bot.findBlock({
+                    matching: blockType.id,
+                    maxDistance: 32
+                });
+
+                if (block) {
+                    safeChat(`Found ${blockName}! Going to collect it.`);
+                    try {
+                        await bot.collectBlock.collect(block);
+                        safeChat(`Got the ${blockName}!`);
+                    } catch (e) {
+                        safeChat(`Couldn't collect: ${e.message}`);
+                    }
+                } else {
+                    safeChat(`No ${blockName} nearby.`);
+                }
+                return;
+            }
+
+            // ---- CRAFT <item> ----
+            if (msg.startsWith('craft ') || msg.startsWith('make ')) {
+                const itemName = msg.split(' ').slice(1).join('_');
+                const mcData = require('minecraft-data')(bot.version);
+                const item = mcData.itemsByName[itemName];
+                if (!item) {
+                    safeChat(`I don't know what "${itemName}" is.`);
+                    return;
+                }
+
+                const craftingTable = bot.findBlock({
+                    matching: mcData.blocksByName['crafting_table']?.id,
+                    maxDistance: 4
+                });
+
+                const recipes = bot.recipesFor(item.id, null, 1, craftingTable);
+                if (recipes.length === 0) {
+                    safeChat(`Can't craft ${itemName} right now. I need more materials or a crafting table nearby.`);
+                    safeChat('Say "gear up" and I\'ll gather wood and make a sword myself!');
+                    return;
+                }
+
+                try {
+                    await bot.craft(recipes[0], 1, craftingTable);
+                    safeChat(`Crafted ${itemName}!`);
+                    tryEquipGear();
+                } catch (e) {
+                    safeChat(`Failed to craft: ${e.message}`);
+                }
+                return;
+            }
+
+            // ---- GEAR UP (auto-gather + craft sword) ----
+            if (msg === 'gear up' || msg === 'get gear' || msg === 'make sword') {
+                safeChat('Starting gear up! Looking for trees...');
+                try {
+                    const mcData = require('minecraft-data')(bot.version);
+
+                    // Step 1: Find and collect wood logs
+                    const logNames = ['oak_log', 'birch_log', 'spruce_log', 'jungle_log', 'acacia_log', 'dark_oak_log'];
+                    let foundLog = null;
+                    for (const logName of logNames) {
+                        const blockType = mcData.blocksByName[logName];
+                        if (!blockType) continue;
+                        foundLog = bot.findBlock({ matching: blockType.id, maxDistance: 32 });
+                        if (foundLog) break;
+                    }
+
+                    if (!foundLog) {
+                        safeChat("I can't find any trees nearby! Move me closer to some.");
+                        return;
+                    }
+
+                    safeChat('Found a tree! Chopping wood...');
+                    // Collect 4 logs
+                    for (let i = 0; i < 4; i++) {
+                        let log = null;
+                        for (const logName of logNames) {
+                            const blockType = mcData.blocksByName[logName];
+                            if (!blockType) continue;
+                            log = bot.findBlock({ matching: blockType.id, maxDistance: 32 });
+                            if (log) break;
+                        }
+                        if (!log) break;
+                        try {
+                            await bot.collectBlock.collect(log);
+                        } catch (e) {
+                            safeChat(`Trouble collecting: ${e.message}`);
+                            break;
+                        }
+                    }
+
+                    safeChat('Got wood! Crafting planks...');
+
+                    // Step 2: Craft planks from logs
+                    const planksItem = mcData.itemsByName['oak_planks'] || mcData.itemsByName['planks'];
+                    if (planksItem) {
+                        for (let i = 0; i < 4; i++) {
+                            const recipes = bot.recipesFor(planksItem.id, null, 1, null);
+                            if (recipes.length > 0) {
+                                try { await bot.craft(recipes[0], 1, null); } catch (e) { break; }
+                            }
+                        }
+                    }
+
+                    // Step 3: Craft sticks
+                    safeChat('Making sticks...');
+                    const sticksItem = mcData.itemsByName['stick'];
+                    if (sticksItem) {
+                        const recipes = bot.recipesFor(sticksItem.id, null, 1, null);
+                        if (recipes.length > 0) {
+                            try { await bot.craft(recipes[0], 1, null); } catch (e) { }
+                        }
+                    }
+
+                    // Step 4: Craft a crafting table
+                    safeChat('Making crafting table...');
+                    const tableItem = mcData.itemsByName['crafting_table'];
+                    if (tableItem) {
+                        const recipes = bot.recipesFor(tableItem.id, null, 1, null);
+                        if (recipes.length > 0) {
+                            try { await bot.craft(recipes[0], 1, null); } catch (e) { }
+                        }
+                    }
+
+                    // Step 5: Place crafting table
+                    const tableInv = bot.inventory.items().find(i => i.name === 'crafting_table');
+                    if (tableInv) {
+                        safeChat('Placing crafting table...');
+                        try {
+                            await bot.equip(tableInv, 'hand');
+                            const refBlock = bot.blockAt(bot.entity.position.offset(0, -1, 0));
+                            if (refBlock) {
+                                await bot.placeBlock(refBlock, { x: 0, y: 1, z: 0 });
+                            }
+                        } catch (e) { }
+                    }
+
+                    // Step 6: Craft wooden sword
+                    await new Promise(r => setTimeout(r, 500));
+                    const swordItem = mcData.itemsByName['wooden_sword'];
+                    const tablePlaced = bot.findBlock({
+                        matching: mcData.blocksByName['crafting_table']?.id,
+                        maxDistance: 4
+                    });
+
+                    if (swordItem) {
+                        const recipes = bot.recipesFor(swordItem.id, null, 1, tablePlaced);
+                        if (recipes.length > 0) {
+                            try {
+                                await bot.craft(recipes[0], 1, tablePlaced);
+                                safeChat('⚔️ Crafted a wooden sword!');
+                            } catch (e) {
+                                safeChat(`Couldn't craft sword: ${e.message}`);
+                            }
+                        } else {
+                            safeChat("Couldn't find sword recipe. I have: " +
+                                bot.inventory.items().map(i => `${i.name}x${i.count}`).join(', '));
+                        }
+                    }
+
+                    tryEquipGear();
+                    safeChat('Gear up complete!');
+
+                } catch (e) {
+                    safeChat(`Gear up failed: ${e.message}`);
+                }
+                return;
+            }
+        }
+
+        // Listen for chat commands (only chat, not whisper to avoid duplicates)
+        bot.on('chat', (username, message) => handleCommand(username, message));
+
+    });
+
+    // ---- Connection events ----
+    bot.on('login', () => console.log('[Main] Logged in.'));
+    bot.on('kicked', (reason) => console.log(`[Main] Kicked: ${JSON.stringify(reason)}`));
+    bot.on('error', (err) => console.log(`[Main] Error: ${err.message}`));
+    bot.on('end', () => {
+        console.log('[Main] Disconnected. Reconnecting in 5s...');
+        setTimeout(createBot, 5000);
+    });
+}
+
+createBot();

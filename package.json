@@ -1,0 +1,16 @@
+{
+  "name": "minefart",
+  "version": "1.0.0",
+  "description": "Human-like Minecraft PvP Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "mineflayer": "^4.20.0",
+    "mineflayer-collectblock": "^1.6.0",
+    "mineflayer-pathfinder": "^2.4.0",
+    "mineflayer-pvp": "^1.1.1",
+    "vec3": "^0.1.8"
+  }
+}
