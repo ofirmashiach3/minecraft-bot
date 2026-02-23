@@ -4,7 +4,8 @@
   "description": "Human-like Minecraft PvP Bot",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "bots": "node launcher.js"
   },
   "dependencies": {
     "mineflayer": "^4.20.0",

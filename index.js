@@ -7,7 +7,7 @@ const collectBlock = require('mineflayer-collectblock').plugin;
 const config = {
     host: 'LbTn.aternos.me',
     port: 25565,
-    username: 'dream',
+    username: process.env.BOT_USERNAME || ['dream', 'tibi2', 'ninja'],
     auth: 'offline',
     version: false
 };
@@ -47,12 +47,18 @@ function isHostile(entity) {
     if (entity.type === 'hostile' || entity.type === 'mob') return true;
     return false;
 }
+// Friendly bots (from launcher) - never attack these
+const FRIENDS = new Set(
+    (process.env.BOT_FRIENDS || '').split(',').filter(n => n.trim())
+);
 
 function isEnemy(entity, botUsername) {
     if (!entity || !entity.isValid) return false;
     // Skip ignored NPCs
     const eName = entity.username || entity.name || '';
     if (IGNORE_NAMES.has(eName)) return false;
+    // Skip friendly bots
+    if (entity.type === 'player' && FRIENDS.has(entity.username)) return false;
     if (isHostile(entity)) return true;
     if (entity.type === 'player' &&
         entity.username !== LEADER_NAME &&
