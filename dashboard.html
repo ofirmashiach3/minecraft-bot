@@ -1,336 +1,213 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🤖 דאשבורד בוט מיינקראפט</title>
-    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>🤖 דאשבורד בוט מיינקראפט PRO</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bg-color: #0b0c10;
+            --panel-bg: rgba(31, 40, 51, 0.6);
+            --border-color: rgba(69, 162, 158, 0.3);
+            --accent: #45a29e;
+            --accent-glow: rgba(69, 162, 158, 0.6);
+            --text-main: #c5c6c7;
+            --health-color: #ff5252;
+            --food-color: #ffb142;
         }
 
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
         body {
-            font-family: 'Rubik', sans-serif;
-            background: #0a0a1a;
-            color: #e0e0e0;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-color);
+            background-image: radial-gradient(circle at 15% 50%, rgba(69, 162, 158, 0.08), transparent 25%),
+                              radial-gradient(circle at 85% 30%, rgba(102, 252, 241, 0.08), transparent 25%);
+            color: var(--text-main);
             height: 100vh;
             direction: rtl;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Header */
         .header {
-            background: linear-gradient(135deg, #1a1a3e, #0d0d2b);
-            border-bottom: 1px solid rgba(100, 100, 255, 0.2);
-            padding: 12px 20px;
             display: flex;
-            align-items: center;
             justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            margin: 15px;
         }
 
         .header h1 {
-            font-size: 1.3em;
-            background: linear-gradient(135deg, #64b5f6, #ce93d8);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            font-size: 1.5em;
+            color: #66fcf1;
+            text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         .status-badge {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 14px;
+            padding: 8px 16px;
             border-radius: 20px;
-            font-size: 0.8em;
+            font-size: 0.9em;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
         }
 
-        .status-badge.connected {
-            background: rgba(76, 175, 80, 0.15);
-            border: 1px solid rgba(76, 175, 80, 0.4);
-            color: #81c784;
-        }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .connected .status-dot { background: #4caf50; box-shadow: 0 0 10px #4caf50; animation: pulse 2s infinite; }
+        .disconnected .status-dot { background: #f44336; box-shadow: 0 0 10px #f44336; }
 
-        .status-badge.disconnected {
-            background: rgba(244, 67, 54, 0.15);
-            border: 1px solid rgba(244, 67, 54, 0.4);
-            color: #e57373;
-        }
+        @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.5 } }
 
-        .status-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            animation: pulse 2s infinite;
-        }
-
-        .connected .status-dot {
-            background: #4caf50;
-            box-shadow: 0 0 10px #4caf50;
-        }
-
-        .disconnected .status-dot {
-            background: #f44336;
-            box-shadow: 0 0 10px #f44336;
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                opacity: 1
-            }
-
-            50% {
-                opacity: 0.5
-            }
-        }
-
+        /* Main Grid */
         .main-layout {
-            display: flex;
-            height: calc(100vh - 50px);
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            gap: 15px;
+            padding: 0 15px 15px 15px;
+            height: calc(100vh - 90px);
         }
 
-        .logs-panel {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            border-left: 1px solid rgba(100, 100, 255, 0.15);
-        }
+        /* Sidebars & Panels */
+        .panel { display: flex; flex-direction: column; overflow: hidden; padding: 15px; }
+        .panel-title { font-size: 1.1em; color: white; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
 
-        .stats-bar {
-            display: flex;
-            gap: 8px;
-            padding: 8px 15px;
-            background: rgba(20, 20, 50, 0.8);
-            border-bottom: 1px solid rgba(100, 100, 255, 0.1);
-            flex-wrap: wrap;
-        }
+        /* Vitals Section */
+        .vitals { margin-bottom: 20px; }
+        .bar-container { background: rgba(0,0,0,0.5); border-radius: 10px; height: 22px; width: 100%; margin-top: 5px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.3s ease; display: flex; align-items: center; justify-content: flex-end; padding-left: 10px; font-size: 0.8em; color: #fff; font-weight: bold; text-shadow: 1px 1px 2px #000; }
+        .health-fill { background: linear-gradient(90deg, #b71540, var(--health-color)); box-shadow: 0 0 10px var(--health-color); }
+        .food-fill { background: linear-gradient(90deg, #e58e26, var(--food-color)); box-shadow: 0 0 10px var(--food-color); }
+        .vital-label { font-size: 0.9em; margin-top: 10px; display: block; }
+        
+        .action-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .btn { padding: 10px; border-radius: 8px; border: none; cursor: pointer; font-family: 'Outfit'; font-weight: 600; color: white; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .btn:active { transform: translateY(0); }
+        .btn-heal { background: linear-gradient(135deg, #ff5252, #ff7979); }
+        .btn-feed { background: linear-gradient(135deg, #ffb142, #ffda79); }
 
-        .stat-card {
-            background: rgba(30, 30, 70, 0.6);
-            border: 1px solid rgba(100, 100, 255, 0.15);
-            border-radius: 8px;
-            padding: 6px 12px;
-            min-width: 80px;
-            text-align: center;
-        }
+        /* Lists */
+        .list-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; margin-top: 10px;}
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.9em; color: #aaa; }
+        .list-container { flex: 1; overflow-y: auto; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 5px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); }
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(255,255,255,0.05); margin-bottom: 4px; border-radius: 6px; font-size: 0.9em; transition: background 0.2s; }
+        .list-item:hover { background: rgba(255,255,255,0.1); }
+        .btn-remove { background: none; border: none; color: #ff5252; cursor: pointer; transition: color 0.2s; }
+        .btn-remove:hover { color: #ff7979; }
+        .add-input-group { display: flex; gap: 5px; margin-bottom: 10px; }
+        .add-input { flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.5); color: white; font-family: 'Outfit'; outline: none; }
+        .add-input:focus { border-color: var(--accent); }
+        .btn-add { background: var(--accent); padding: 0 12px; border-radius: 6px; color: white; border: none; cursor: pointer; transition: background 0.2s;}
+        .btn-add:hover { background: var(--accent-glow); }
 
-        .stat-card .label {
-            font-size: 0.65em;
-            color: #888;
-        }
+        /* Logs */
+        .logs-panel { padding: 0; }
+        .stats-bar { display: flex; gap: 10px; padding: 15px; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border-color); }
+        .stat-card { flex: 1; background: rgba(255,255,255,0.05); border-radius: 8px; padding: 10px; text-align: center; }
+        .stat-card .label { font-size: 0.75em; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card .value { font-size: 1.2em; font-weight: 600; color: #66fcf1; margin-top: 2px; }
+        
+        .log-container { flex: 1; overflow-y: auto; padding: 15px; scroll-behavior: smooth; }
+        .log-entry { display: flex; gap: 10px; padding: 8px 12px; margin-bottom: 6px; border-radius: 8px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.03); font-size: 0.9em; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .log-time { font-size: 0.75em; color: #777; font-family: monospace; direction: ltr; margin-top: 2px; }
+        .log-tag { font-size: 0.75em; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap; height: fit-content; }
+        .log-message { flex: 1; line-height: 1.4; color: #ddd; }
+        
+        .tag-main { background: rgba(102, 252, 241, 0.15); color: #66fcf1; }
+        .tag-guard { background: rgba(76, 175, 80, 0.15); color: #81c784; }
+        .tag-combat { background: rgba(244, 67, 54, 0.15); color: #ff5252; }
+        .tag-gear { background: rgba(255, 177, 66, 0.15); color: #ffda79; }
+        
+        /* Map */
+        .map-panel { padding: 0; position: relative; }
+        .panel-header { padding: 15px; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .panel-header h2 { font-size: 1.1em; color: white; display: flex; align-items: center; gap: 8px; margin: 0; }
+        .bot-coords { font-size: 0.85em; color: var(--accent); background: rgba(69, 162, 158, 0.1); padding: 4px 10px; border-radius: 12px; direction: ltr; font-family: monospace; }
+        .map-wrap { flex: 1; position: relative; background: #050508; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; overflow: hidden;}
+        #mapCanvas { width: 100%; height: 100%; display: block; }
 
-        .stat-card .value {
-            font-size: 1em;
-            font-weight: 600;
-            color: #64b5f6;
-        }
-
-        .log-container {
-            flex: 1;
-            padding: 8px 15px;
-            overflow-y: auto;
-        }
-
-        .log-entry {
-            display: flex;
-            gap: 8px;
-            padding: 6px 10px;
-            margin-bottom: 3px;
-            border-radius: 6px;
-            background: rgba(20, 20, 50, 0.5);
-            border: 1px solid rgba(100, 100, 255, 0.08);
-            direction: rtl;
-            text-align: right;
-            font-size: 0.85em;
-        }
-
-        .log-time {
-            font-size: 0.7em;
-            color: #666;
-            white-space: nowrap;
-            font-family: monospace;
-            direction: ltr;
-        }
-
-        .log-tag {
-            font-size: 0.7em;
-            font-weight: 600;
-            padding: 2px 6px;
-            border-radius: 5px;
-            white-space: nowrap;
-        }
-
-        .log-message {
-            flex: 1;
-            word-break: break-word;
-            line-height: 1.3;
-        }
-
-        .tag-main {
-            background: rgba(100, 181, 246, 0.2);
-            color: #64b5f6;
-        }
-
-        .tag-guard {
-            background: rgba(129, 199, 132, 0.2);
-            color: #81c784;
-        }
-
-        .tag-combat {
-            background: rgba(239, 83, 80, 0.2);
-            color: #ef5350;
-        }
-
-        .tag-gear {
-            background: rgba(255, 183, 77, 0.2);
-            color: #ffb74d;
-        }
-
-        .tag-health {
-            background: rgba(244, 67, 54, 0.2);
-            color: #e57373;
-        }
-
-        .tag-wander {
-            background: rgba(206, 147, 216, 0.2);
-            color: #ce93d8;
-        }
-
-        .tag-solo {
-            background: rgba(255, 138, 101, 0.2);
-            color: #ff8a65;
-        }
-
-        .error-entry {
-            background: rgba(244, 67, 54, 0.08);
-            border-color: rgba(244, 67, 54, 0.2);
-        }
-
-        .kick-entry {
-            background: rgba(255, 87, 34, 0.08);
-            border-color: rgba(255, 87, 34, 0.2);
-        }
-
-        .success-entry {
-            background: rgba(76, 175, 80, 0.08);
-            border-color: rgba(76, 175, 80, 0.2);
-        }
-
-        .controls {
-            padding: 6px 15px;
-            display: flex;
-            gap: 6px;
-            background: rgba(20, 20, 50, 0.5);
-            border-top: 1px solid rgba(100, 100, 255, 0.1);
-        }
-
-        .btn {
-            padding: 6px 12px;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-family: 'Rubik';
-            font-size: 0.75em;
-        }
-
-        .btn-clear {
-            background: rgba(244, 67, 54, 0.2);
-            color: #e57373;
-            border: 1px solid rgba(244, 67, 54, 0.3);
-        }
-
-        .btn-scroll {
-            background: rgba(100, 181, 246, 0.2);
-            color: #64b5f6;
-            border: 1px solid rgba(100, 181, 246, 0.3);
-        }
-
-        .map-panel {
-            width: 50%;
-            display: flex;
-            flex-direction: column;
-            background: #080818;
-        }
-
-        .panel-header {
-            padding: 8px 15px;
-            background: rgba(20, 20, 50, 0.8);
-            border-bottom: 1px solid rgba(100, 100, 255, 0.1);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .panel-header h2 {
-            font-size: 0.95em;
-            color: #ce93d8;
-        }
-
-        .bot-coords {
-            font-size: 0.75em;
-            color: #888;
-            direction: ltr;
-        }
-
-        .map-wrap {
-            flex: 1;
-            position: relative;
-        }
-
-        #mapCanvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        .map-legend {
-            display: flex;
-            gap: 8px;
-            padding: 6px 12px;
-            flex-wrap: wrap;
-            background: rgba(20, 20, 50, 0.8);
-            border-top: 1px solid rgba(100, 100, 255, 0.1);
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            font-size: 0.65em;
-            color: #888;
-        }
-
-        .legend-color {
-            width: 10px;
-            height: 10px;
-            border-radius: 2px;
-        }
-
-        .log-container::-webkit-scrollbar {
-            width: 5px;
-        }
-
-        .log-container::-webkit-scrollbar-thumb {
-            background: rgba(100, 100, 255, 0.3);
-            border-radius: 3px;
-        }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: rgba(69, 162, 158, 0.5); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(69, 162, 158, 0.8); }
     </style>
 </head>
-
 <body>
-    <div class="header">
-        <h1>🤖 דאשבורד בוט מיינקראפט</h1>
+    <div class="header glass-panel">
+        <h1><i class="fas fa-robot"></i> דאשבורד שליטה בבוט</h1>
         <div id="statusBadge" class="status-badge disconnected">
             <div class="status-dot"></div>
             <span id="statusText">מחכה לחיבור...</span>
         </div>
     </div>
+
     <div class="main-layout">
-        <div class="logs-panel">
+        <!-- Control Panel -->
+        <div class="panel glass-panel">
+            <div class="panel-title"><i class="fas fa-heartbeat"></i> חיים ושליטה</div>
+            
+            <div class="vitals">
+                <span class="vital-label">חיים</span>
+                <div class="bar-container">
+                    <div id="healthBar" class="bar-fill health-fill" style="width: 100%;">20/20</div>
+                </div>
+                <span class="vital-label">אוכל</span>
+                <div class="bar-container">
+                    <div id="foodBar" class="bar-fill food-fill" style="width: 100%;">20/20</div>
+                </div>
+                <div class="action-btns">
+                    <button class="btn btn-heal" onclick="sendCommand('/heal')"><i class="fas fa-medkit"></i> מלא חיים</button>
+                    <button class="btn btn-feed" onclick="sendCommand('/feed')"><i class="fas fa-hamburger"></i> מלא אוכל</button>
+                </div>
+            </div>
+
+            <div class="list-section">
+                <div class="list-header">
+                    <span><i class="fas fa-user-friends"></i> חברים (לא תוקף)</span>
+                </div>
+                <div class="add-input-group">
+                    <input type="text" id="friendInput" class="add-input" placeholder="שם שחקן..." onkeypress="if(event.key==='Enter') updateList('addFriend', 'friendInput')">
+                    <button class="btn btn-add" onclick="updateList('addFriend', 'friendInput')"><i class="fas fa-plus"></i></button>
+                </div>
+                <div class="list-container" id="friendsList"></div>
+            </div>
+
+            <div class="list-section">
+                <div class="list-header">
+                    <span style="color: #ff5252;"><i class="fas fa-skull"></i> אויבים (תוקף מיד)</span>
+                </div>
+                <div class="add-input-group">
+                    <input type="text" id="enemyInput" class="add-input" placeholder="שם שחקן..." onkeypress="if(event.key==='Enter') updateList('addEnemy', 'enemyInput')">
+                    <button class="btn btn-add" style="background:#ff5252;" onclick="updateList('addEnemy', 'enemyInput')"><i class="fas fa-plus"></i></button>
+                </div>
+                <div class="list-container" id="enemiesList"></div>
+            </div>
+        </div>
+
+        <!-- Logs Panel -->
+        <div class="panel glass-panel logs-panel">
             <div class="stats-bar">
                 <div class="stat-card">
                     <div class="label">הודעות</div>
@@ -344,55 +221,126 @@
                     <div class="label">בוט</div>
                     <div class="value" id="botName">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">שרת</div>
-                    <div class="value" id="serverName">-</div>
-                </div>
             </div>
             <div class="log-container" id="logContainer">
-                <div id="emptyState" style="text-align:center;padding:40px;color:#555">📋 מחכה להודעות...</div>
-            </div>
-            <div class="controls">
-                <button class="btn btn-clear" onclick="clearLogs()">🗑️ נקה</button>
-                <button class="btn btn-scroll" onclick="logContainer.scrollTop=logContainer.scrollHeight">⬇️
-                    למטה</button>
+                <div id="emptyState" style="text-align:center;padding:40px;color:#555">📋 מחכה למידע מהשרת...</div>
             </div>
         </div>
-        <div class="map-panel">
+
+        <!-- Map Panel -->
+        <div class="panel glass-panel map-panel">
             <div class="panel-header">
-                <h2>🗺️ רדאר</h2>
+                <h2><i class="fas fa-map-marked-alt"></i> רדאר סביבתי</h2>
                 <span class="bot-coords" id="botCoords">X: 0 Y: 0 Z: 0</span>
             </div>
             <div class="map-wrap"><canvas id="mapCanvas"></canvas></div>
-            <div class="map-legend">
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#FFD700"></div>⭐ בוט
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#FF4444"></div>👤 שחקן
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#FF8800"></div>👾 מוב
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#4CAF50"></div>דשא
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#2196F3"></div>מים
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background:#9E9E9E"></div>אבן
-                </div>
-            </div>
         </div>
     </div>
+
     <script>
+        // API Functions
+        async function sendCommand(command) {
+            try {
+                await fetch('/api/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command })
+                });
+            } catch(e) { console.error('Command failed', e); }
+        }
+
+        async function updateList(action, inputId) {
+            const input = document.getElementById(inputId);
+            const name = input.value.trim();
+            if (!name) return;
+            try {
+                const res = await fetch('/api/lists', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: action, name })
+                });
+                const data = await res.json();
+                renderLists(data.friends, data.enemies);
+                input.value = '';
+            } catch(e) { console.error('List update failed', e); }
+        }
+
+        async function removeList(action, name) {
+            try {
+                const res = await fetch('/api/lists', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: action, name })
+                });
+                const data = await res.json();
+                renderLists(data.friends, data.enemies);
+            } catch(e) { console.error('List update failed', e); }
+        }
+
+        function renderLists(friends, enemies) {
+            const fl = document.getElementById('friendsList');
+            fl.innerHTML = friends.map(f => `
+                <div class="list-item">
+                    <span>${f}</span>
+                    <button class="btn-remove" onclick="removeList('removeFriend', '${f}')"><i class="fas fa-times"></i></button>
+                </div>`).join('');
+            
+            const el = document.getElementById('enemiesList');
+            el.innerHTML = enemies.map(e => `
+                <div class="list-item">
+                    <span>${e}</span>
+                    <button class="btn-remove" onclick="removeList('removeEnemy', '${e}')"><i class="fas fa-times"></i></button>
+                </div>`).join('');
+        }
+
+        // Fetch initial lists
+        fetch('/api/lists').then(r => r.json()).then(d => renderLists(d.friends, d.enemies)).catch(e=>console.error(e));
+
+        // UI Updates
+        function updateVitals(health, food) {
+            const hb = document.getElementById('healthBar');
+            const fb = document.getElementById('foodBar');
+            hb.style.width = Math.max(0, (health/20)*100) + '%';
+            hb.textContent = Math.ceil(health) + '/20';
+            fb.style.width = Math.max(0, (food/20)*100) + '%';
+            fb.textContent = Math.ceil(food) + '/20';
+        }
+
         const logContainer = document.getElementById('logContainer');
-        const canvas = document.getElementById('mapCanvas');
-        const ctx = canvas.getContext('2d');
         let msgCount = 0, combatCount = 0;
 
-        // Block colors
+        function getTag(t) {
+            if (t.includes('ראשי')) return 'tag-main';
+            if (t.includes('שמירה')) return 'tag-guard';
+            if (t.includes('קרב')) return 'tag-combat';
+            if (t.includes('ציוד')) return 'tag-gear';
+            return 'tag-main';
+        }
+
+        function addLog(msg) {
+            const es = document.getElementById('emptyState');
+            if (es) es.style.display = 'none';
+            msgCount++;
+            document.getElementById('msgCount').textContent = msgCount;
+            if (msg.includes('תוקף')) { combatCount++; document.getElementById('combatCount').textContent = combatCount; }
+            
+            const tm = msg.match(/\[([^\]]+)\]/);
+            const tag = tm ? tm[1] : 'מידע';
+            const clean = msg.replace(/\[[^\]]+\]\s*/, '');
+            const time = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            
+            const el = document.createElement('div');
+            el.className = 'log-entry';
+            el.innerHTML = `<span class="log-time">${time}</span><span class="log-tag ${getTag(tag)}">${tag}</span><span class="log-message">${clean}</span>`;
+            
+            logContainer.appendChild(el);
+            while (logContainer.children.length > 200) logContainer.removeChild(logContainer.children[0]);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // Map drawing
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
         const BC = {
             'grass_block': '#4CAF50', 'short_grass': '#66BB6A', 'tall_grass': '#66BB6A',
             'dirt': '#8D6E4E', 'coarse_dirt': '#7D5E3E', 'farmland': '#6D4E2E',
@@ -402,7 +350,6 @@
             'oak_log': '#6B4226', 'spruce_log': '#3E2816', 'birch_log': '#D4C9A8',
             'oak_planks': '#B8945A', 'oak_leaves': '#2E7D32', 'spruce_leaves': '#1B5E20',
             'snow': '#F5F5F5', 'ice': '#B3E5FC', 'bedrock': '#333', 'obsidian': '#1A0530',
-            'chest': '#C68E17', 'torch': '#FFD54F', 'netherrack': '#6B1010',
         };
         function bc(n) {
             if (BC[n]) return BC[n];
@@ -411,14 +358,11 @@
             if (n.includes('plank')) return '#B8945A';
             if (n.includes('stone') || n.includes('brick')) return '#9E9E9E';
             if (n.includes('sand')) return '#E8D68C';
-            if (n.includes('dirt') || n.includes('mud')) return '#8D6E4E';
-            if (n.includes('grass') || n.includes('fern')) return '#4CAF50';
+            if (n.includes('dirt')) return '#8D6E4E';
             if (n.includes('water')) return '#2196F3';
-            if (n.includes('ore')) return '#A09080';
             return '#5C527F';
         }
 
-        // Draw map - called once per data update, no animation loop
         function drawMap(d) {
             const wrap = canvas.parentElement;
             canvas.width = wrap.clientWidth;
@@ -427,35 +371,32 @@
             const s = Math.min(w, h) / 36;
             const cx = w / 2, cy = h / 2;
 
-            ctx.fillStyle = '#0f0f2a';
-            ctx.fillRect(0, 0, w, h);
+            ctx.clearRect(0, 0, w, h);
 
-            // Blocks
             for (const b of d.b) {
                 ctx.fillStyle = bc(b[2]);
                 ctx.fillRect(cx + b[0] * s - s, cy + b[1] * s - s, s * 2, s * 2);
             }
 
-            // Entities [dx, dz, name, isPlayer]
             for (const e of d.e) {
                 const ex = cx + e[0] * s, ey = cy + e[1] * s;
                 const isP = e[3] === 1, r = isP ? s * 0.7 : s * 0.5;
 
                 ctx.fillStyle = isP ? '#FF4444' : '#FF8800';
                 ctx.beginPath(); ctx.arc(ex, ey, r, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
 
-                // Name label
-                ctx.font = 'bold 12px Rubik';
-                ctx.textAlign = 'center';
-                const nm = e[2], tw = ctx.measureText(nm).width;
-                ctx.fillStyle = 'rgba(0,0,0,0.8)';
-                ctx.fillRect(ex - tw / 2 - 3, ey - r - 18, tw + 6, 16);
-                ctx.fillStyle = isP ? '#FF6666' : '#FFAA44';
-                ctx.fillText(nm, ex, ey - r - 4);
+                if (isP) {
+                    ctx.font = 'bold 11px Outfit';
+                    ctx.textAlign = 'center';
+                    const nm = e[2], tw = ctx.measureText(nm).width;
+                    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                    ctx.fillRect(ex - tw / 2 - 3, ey - r - 16, tw + 6, 14);
+                    ctx.fillStyle = '#FF6666';
+                    ctx.fillText(nm, ex, ey - r - 4);
+                }
             }
 
-            // Bot (center diamond)
             const bs = s * 1.2;
             ctx.fillStyle = '#FFD700';
             ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 10;
@@ -464,9 +405,8 @@
             ctx.lineTo(cx, cy + bs); ctx.lineTo(cx - bs, cy);
             ctx.closePath(); ctx.fill();
             ctx.shadowBlur = 0;
-            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
 
-            // Direction
             if (d.yaw != null) {
                 const al = s * 3;
                 ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 2;
@@ -479,67 +419,29 @@
             document.getElementById('botCoords').textContent = `X: ${d.x}  Y: ${d.y}  Z: ${d.z}`;
         }
 
-        // Logs
-        function getTag(t) {
-            if (t.includes('ראשי')) return 'tag-main';
-            if (t.includes('שמירה')) return 'tag-guard';
-            if (t.includes('קרב')) return 'tag-combat';
-            if (t.includes('ציוד')) return 'tag-gear';
-            if (t.includes('בריאות')) return 'tag-health';
-            if (t.includes('שוטט')) return 'tag-wander';
-            if (t.includes('עצמאי')) return 'tag-solo';
-            return 'tag-main';
-        }
-        function getEC(m) {
-            if (m.includes('נזרק') || m.includes('banned')) return 'kick-entry';
-            if (m.includes('שגיאה')) return 'error-entry';
-            if (m.includes('התחבר') || m.includes('נכנס')) return 'success-entry';
-            return '';
-        }
-        function addLog(msg) {
-            const es = document.getElementById('emptyState');
-            if (es) es.style.display = 'none';
-            msgCount++;
-            document.getElementById('msgCount').textContent = msgCount;
-            if (msg.includes('תוקף')) { combatCount++; document.getElementById('combatCount').textContent = combatCount; }
-            const tm = msg.match(/\[([^\]]+)\]/);
-            const tag = tm ? tm[1] : 'מידע';
-            const clean = msg.replace(/\[[^\]]+\]\s*/, '');
-            const time = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const el = document.createElement('div');
-            el.className = `log-entry ${getEC(msg)}`;
-            el.innerHTML = `<span class="log-time">${time}</span><span class="log-tag ${getTag(tag)}">${tag}</span><span class="log-message">${clean}</span>`;
-            logContainer.appendChild(el);
-            while (logContainer.children.length > 200) logContainer.removeChild(logContainer.children[0]);
-            logContainer.scrollTop = logContainer.scrollHeight;
-        }
-        function clearLogs() {
-            logContainer.innerHTML = ''; msgCount = 0; combatCount = 0;
-            document.getElementById('msgCount').textContent = '0';
-            document.getElementById('combatCount').textContent = '0';
-        }
-
-        // SSE
+        // SSE Connection
         function connect() {
             const badge = document.getElementById('statusBadge');
             const st = document.getElementById('statusText');
             const es = new EventSource('/events');
+            
             es.onopen = () => { badge.className = 'status-badge connected'; st.textContent = 'מחובר'; };
+            
             es.onmessage = (ev) => {
                 try {
                     const d = JSON.parse(ev.data);
                     if (d.type === 'log') addLog(d.message);
-                    else if (d.type === 'info') {
-                        document.getElementById('botName').textContent = d.botName || '-';
-                        document.getElementById('serverName').textContent = d.server || '-';
-                    }
+                    else if (d.type === 'info') document.getElementById('botName').textContent = d.botName || '-';
                     else if (d.type === 'map') drawMap(d);
-                } catch (e) { addLog(ev.data); }
+                    else if (d.type === 'health') updateVitals(d.health, d.food);
+                    else if (d.type === 'lists') renderLists(d.friends, d.enemies);
+                } catch (e) { }
             };
+            
             es.onerror = () => { badge.className = 'status-badge disconnected'; st.textContent = 'מנותק...'; es.close(); setTimeout(connect, 3000); };
         }
+        
         connect();
     </script>
 </body>
-
 </html>

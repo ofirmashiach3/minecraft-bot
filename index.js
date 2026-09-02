@@ -9,9 +9,72 @@ const path = require('path');
 // ============ DASHBOARD SERVER ============
 const DASHBOARD_PORT = 3001;
 let sseClients = [];
+let currentBot = null;
 
 function startDashboard() {
     const server = http.createServer((req, res) => {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+        if (req.method === 'OPTIONS') {
+            res.writeHead(204);
+            res.end();
+            return;
+        }
+
+        if (req.method === 'POST' && req.url === '/api/command') {
+            let body = '';
+            req.on('data', chunk => body += chunk.toString());
+            req.on('end', () => {
+                if (currentBot) {
+                    try {
+                        const { command } = JSON.parse(body);
+                        currentBot.chat(command);
+                        console.log(`[Dashboard] Sent command: ${command}`);
+                        res.writeHead(200);
+                        res.end(JSON.stringify({ success: true }));
+                    } catch (e) {
+                        res.writeHead(400);
+                        res.end(JSON.stringify({ error: 'Bad request' }));
+                    }
+                } else {
+                    res.writeHead(503);
+                    res.end(JSON.stringify({ error: 'Bot not ready' }));
+                }
+            });
+            return;
+        }
+
+        if (req.method === 'POST' && req.url === '/api/lists') {
+            let body = '';
+            req.on('data', chunk => body += chunk.toString());
+            req.on('end', () => {
+                try {
+                    const data = JSON.parse(body);
+                    if (data.type === 'addFriend') FRIENDS.add(data.name);
+                    if (data.type === 'removeFriend') FRIENDS.delete(data.name);
+                    if (data.type === 'addEnemy') ENEMIES.add(data.name);
+                    if (data.type === 'removeEnemy') ENEMIES.delete(data.name);
+                    const listData = JSON.stringify({ friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) });
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(listData);
+                    // Broadcast to other clients
+                    sseClients.forEach(c => { try { c.write(`data: ${JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) })}\n\n`); } catch(e){} });
+                } catch (e) {
+                    res.writeHead(400);
+                    res.end(JSON.stringify({ error: 'Bad request' }));
+                }
+            });
+            return;
+        }
+
+        if (req.method === 'GET' && req.url === '/api/lists') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) }));
+            return;
+        }
+
         if (req.url === '/events') {
             // SSE endpoint
             res.writeHead(200, {
@@ -165,9 +228,10 @@ function isHostile(entity) {
     return false;
 }
 // Friendly bots (from launcher) - never attack these
-const FRIENDS = new Set(
+let FRIENDS = new Set(
     (process.env.BOT_FRIENDS || '').split(',').filter(n => n.trim())
 );
+let ENEMIES = new Set();
 
 function isLeader(username) {
     if (!username) return false;
@@ -189,6 +253,8 @@ function isEnemy(entity, botUsername) {
     if (/^\d+$/.test(eName) || /^\d+$/.test(displayName)) return false;
     // Skip friendly bots and leaders
     if (entity.type === 'player' && (FRIENDS.has(entity.username) || isLeader(eName) || isLeader(displayName))) return false;
+    // Attack explicit enemies immediately
+    if (entity.type === 'player' && ENEMIES.has(entity.username)) return true;
     // Only attack hostile mobs
     if (isHostile(entity)) return true;
     // If passive mode — don't attack players at all
@@ -203,6 +269,7 @@ function isEnemy(entity, botUsername) {
 function createBot() {
     console.log(`[ראשי] מתחבר ל-${config.host}:${config.port} בתור ${config.username}...`);
     const bot = mineflayer.createBot(config);
+    currentBot = bot;
 
     bot.loadPlugin(pathfinder);
     bot.loadPlugin(pvp);
@@ -211,15 +278,60 @@ function createBot() {
     let guardTarget = null;
     let lastAction = 0;
 
+    bot.on('health', () => {
+        const hData = JSON.stringify({ type: 'health', health: bot.health, food: bot.food });
+        sseClients.forEach(c => { try { c.write(`data: ${hData}\n\n`); } catch(e){} });
+    });
+
+    bot.on('entityHurt', (entity) => {
+        if (entity === bot.entity) {
+            const attacker = bot.nearestEntity(e => e.type === 'player' && e !== bot.entity && !FRIENDS.has(e.username) && !isLeader(e.username));
+            if (attacker && bot.entity.position.distanceTo(attacker.position) < 6) {
+                if (!ENEMIES.has(attacker.username)) {
+                    ENEMIES.add(attacker.username);
+                    console.log(`[קרב] הותקפתי! מוסיף את ${attacker.username} לרשימת האויבים ותוקף חזרה!`);
+                    const lData = JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) });
+                    sseClients.forEach(c => { try { c.write(`data: ${lData}\n\n`); } catch(e){} });
+                }
+                bot.pvp.attack(attacker);
+            }
+        } else if (entity.type === 'player' && (FRIENDS.has(entity.username) || isLeader(entity.username))) {
+            // Friend got hurt! Defend them
+            const attacker = bot.nearestEntity(e => 
+                e !== entity && e !== bot.entity && 
+                (!e.username || (!FRIENDS.has(e.username) && !isLeader(e.username))) && 
+                (e.type === 'player' || e.type === 'hostile' || e.type === 'mob') &&
+                entity.position.distanceTo(e.position) < 6
+            );
+            if (attacker) {
+                console.log(`[קרב] מגן על החבר ${entity.username}! תוקף את התוקף!`);
+                bot.pvp.attack(attacker);
+            }
+        } else {
+            // Someone else got hurt. Did a friend attack them?
+            if (entity.type === 'player' && (FRIENDS.has(entity.username) || isLeader(entity.username))) return; // Do not attack friends
+            
+            const friendNearby = bot.nearestEntity(e => 
+                e.type === 'player' && (FRIENDS.has(e.username) || isLeader(e.username)) && e !== bot.entity &&
+                entity.position.distanceTo(e.position) < 6
+            );
+            
+            if (friendNearby) {
+                console.log(`[קרב] עוזר לחבר ${friendNearby.username} לתקוף!`);
+                bot.pvp.attack(entity);
+            }
+        }
+    });
+
     bot.once('spawn', () => {
         console.log('[ראשי] הבוט נכנס למשחק!');
         console.log(`[ראשי] חיים: ${bot.health}, אוכל: ${bot.food}`);
 
         // --- הופך למטורף: יוצא אחרי כמה שניות ---
-        setTimeout(() => {
-            console.log('[ראשי] מתנתק באופן אקראי כדי להתחרפן!');
-            bot.end();
-        }, Math.random() * 3000 + 500); // מתנתק אחרי חצי שניה עד 3 וחצי שניות
+        // setTimeout(() => {
+        //     console.log('[ראשי] מתנתק באופן אקראי כדי להתחרפן!');
+        //     bot.end();
+        // }, Math.random() * 3000 + 500); // מתנתק אחרי חצי שניה עד 3 וחצי שניות
 
 
         // Auto ban targets (removed old bot names)
