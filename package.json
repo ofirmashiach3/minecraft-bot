@@ -4,14 +4,15 @@
   "description": "Human-like Minecraft PvP Bot",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "bots": "node launcher.js"
+    "start": "node --max-old-space-size=512 index.js",
+    "bots": "node --max-old-space-size=512 launcher.js"
   },
   "dependencies": {
     "mineflayer": "^4.20.0",
     "mineflayer-collectblock": "^1.6.0",
     "mineflayer-pathfinder": "^2.4.0",
     "mineflayer-pvp": "^1.1.1",
+    "prismarine-viewer": "^1.33.0",
     "vec3": "^0.1.8"
   }
 }

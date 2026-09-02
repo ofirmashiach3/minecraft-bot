@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 דאשבורד בוט מיינקראפט</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Rubik', sans-serif;
+            background: #0a0a1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a3e 0%, #0d0d2b 100%);
+            border-bottom: 1px solid rgba(100, 100, 255, 0.2);
+            padding: 20px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 1.6em;
+            background: linear-gradient(135deg, #64b5f6, #ce93d8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        .status-badge.connected {
+            background: rgba(76, 175, 80, 0.15);
+            border: 1px solid rgba(76, 175, 80, 0.4);
+            color: #81c784;
+        }
+
+        .status-badge.disconnected {
+            background: rgba(244, 67, 54, 0.15);
+            border: 1px solid rgba(244, 67, 54, 0.4);
+            color: #e57373;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .connected .status-dot {
+            background: #4caf50;
+            box-shadow: 0 0 10px #4caf50;
+        }
+
+        .disconnected .status-dot {
+            background: #f44336;
+            box-shadow: 0 0 10px #f44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            padding: 15px 30px;
+            background: rgba(20, 20, 50, 0.8);
+            border-bottom: 1px solid rgba(100, 100, 255, 0.1);
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: rgba(30, 30, 70, 0.6);
+            border: 1px solid rgba(100, 100, 255, 0.15);
+            border-radius: 12px;
+            padding: 12px 20px;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .stat-card .label {
+            font-size: 0.75em;
+            color: #888;
+            margin-bottom: 4px;
+        }
+
+        .stat-card .value {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #64b5f6;
+        }
+
+        .log-container {
+            padding: 20px 30px;
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .log-entry {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 16px;
+            margin-bottom: 6px;
+            border-radius: 10px;
+            background: rgba(20, 20, 50, 0.5);
+            border: 1px solid rgba(100, 100, 255, 0.08);
+            animation: slideIn 0.3s ease-out;
+            direction: rtl;
+            text-align: right;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-time {
+            font-size: 0.75em;
+            color: #666;
+            white-space: nowrap;
+            min-width: 65px;
+            font-family: monospace;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .log-tag {
+            font-size: 0.8em;
+            font-weight: 600;
+            padding: 2px 10px;
+            border-radius: 6px;
+            white-space: nowrap;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .log-message {
+            flex: 1;
+            word-break: break-word;
+            line-height: 1.5;
+        }
+
+        /* Tag colors */
+        .tag-main { background: rgba(100, 181, 246, 0.2); color: #64b5f6; }
+        .tag-guard { background: rgba(129, 199, 132, 0.2); color: #81c784; }
+        .tag-combat { background: rgba(239, 83, 80, 0.2); color: #ef5350; }
+        .tag-gear { background: rgba(255, 183, 77, 0.2); color: #ffb74d; }
+        .tag-health { background: rgba(244, 67, 54, 0.2); color: #e57373; }
+        .tag-wander { background: rgba(206, 147, 216, 0.2); color: #ce93d8; }
+        .tag-solo { background: rgba(255, 138, 101, 0.2); color: #ff8a65; }
+        .tag-cmd { background: rgba(77, 208, 225, 0.2); color: #4dd0e1; }
+        .tag-error { background: rgba(244, 67, 54, 0.3); color: #ef5350; }
+        .tag-kick { background: rgba(255, 87, 34, 0.3); color: #ff7043; }
+
+        .log-entry.error-entry {
+            background: rgba(244, 67, 54, 0.08);
+            border-color: rgba(244, 67, 54, 0.2);
+        }
+
+        .log-entry.kick-entry {
+            background: rgba(255, 87, 34, 0.08);
+            border-color: rgba(255, 87, 34, 0.2);
+        }
+
+        .log-entry.success-entry {
+            background: rgba(76, 175, 80, 0.08);
+            border-color: rgba(76, 175, 80, 0.2);
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Rubik', sans-serif;
+            font-size: 0.85em;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-clear {
+            background: rgba(244, 67, 54, 0.2);
+            color: #e57373;
+            border: 1px solid rgba(244, 67, 54, 0.3);
+        }
+
+        .btn-clear:hover {
+            background: rgba(244, 67, 54, 0.3);
+        }
+
+        .btn-scroll {
+            background: rgba(100, 181, 246, 0.2);
+            color: #64b5f6;
+            border: 1px solid rgba(100, 181, 246, 0.3);
+        }
+
+        .btn-scroll:hover {
+            background: rgba(100, 181, 246, 0.3);
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 50vh;
+            color: #555;
+        }
+
+        .empty-state .icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .empty-state p {
+            font-size: 1.1em;
+        }
+
+        /* Scrollbar */
+        .log-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .log-container::-webkit-scrollbar-track {
+            background: rgba(20, 20, 50, 0.3);
+        }
+
+        .log-container::-webkit-scrollbar-thumb {
+            background: rgba(100, 100, 255, 0.3);
+            border-radius: 4px;
+        }
+
+        .log-container::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 100, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 דאשבורד בוט מיינקראפט</h1>
+        <div id="statusBadge" class="status-badge disconnected">
+            <div class="status-dot"></div>
+            <span id="statusText">מחכה לחיבור...</span>
+        </div>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-card">
+            <div class="label">הודעות</div>
+            <div class="value" id="msgCount">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">קרבות</div>
+            <div class="value" id="combatCount">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">שם הבוט</div>
+            <div class="value" id="botName">-</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">שרת</div>
+            <div class="value" id="serverName">-</div>
+        </div>
+    </div>
+
+    <div class="log-container" id="logContainer">
+        <div class="empty-state" id="emptyState">
+            <div class="icon">🤖</div>
+            <p>מחכה להודעות מהבוט...</p>
+            <p style="font-size: 0.8em; margin-top: 10px; color: #444;">וודא שהבוט רץ עם npm run start</p>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-clear" onclick="clearLogs()">🗑️ נקה</button>
+        <button class="btn btn-scroll" onclick="scrollToBottom()">⬇️ גלול למטה</button>
+    </div>
+
+    <script>
+        let msgCount = 0;
+        let combatCount = 0;
+        let autoScroll = true;
+
+        const logContainer = document.getElementById('logContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        // Translation map
+        const translations = {
+            // Tags
+            'ראשי': 'main',
+            'ציוד': 'gear',
+            'שמירה': 'guard',
+            'קרב': 'combat',
+            'בריאות': 'health',
+            'שוטט': 'wander',
+            'עצמאי': 'solo',
+        };
+
+        function getTagClass(tag) {
+            const t = tag.toLowerCase();
+            if (t.includes('ראשי') || t.includes('main')) return 'tag-main';
+            if (t.includes('שמירה') || t.includes('guard')) return 'tag-guard';
+            if (t.includes('קרב') || t.includes('combat')) return 'tag-combat';
+            if (t.includes('ציוד') || t.includes('gear')) return 'tag-gear';
+            if (t.includes('בריאות') || t.includes('health')) return 'tag-health';
+            if (t.includes('שוטט') || t.includes('wander')) return 'tag-wander';
+            if (t.includes('עצמאי') || t.includes('solo')) return 'tag-solo';
+            if (t.includes('cmd') || t.includes('פקודה')) return 'tag-cmd';
+            return 'tag-main';
+        }
+
+        function getEntryClass(message) {
+            if (message.includes('נזרק') || message.includes('kicked') || message.includes('banned')) return 'kick-entry';
+            if (message.includes('שגיאה') || message.includes('error')) return 'error-entry';
+            if (message.includes('התחבר') || message.includes('נכנס') || message.includes('logged')) return 'success-entry';
+            return '';
+        }
+
+        function addLog(message) {
+            if (emptyState) emptyState.style.display = 'none';
+
+            msgCount++;
+            document.getElementById('msgCount').textContent = msgCount;
+
+            if (message.includes('תוקף') || message.includes('Attacking')) {
+                combatCount++;
+                document.getElementById('combatCount').textContent = combatCount;
+            }
+
+            // Parse tag from message like [ראשי] or [Main]
+            const tagMatch = message.match(/\[([^\]]+)\]/);
+            const tag = tagMatch ? tagMatch[1] : 'מידע';
+            const cleanMessage = message.replace(/\[[^\]]+\]\s*/, '');
+
+            const now = new Date();
+            const time = now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${getEntryClass(message)}`;
+
+            entry.innerHTML = `
+                <span class="log-time">${time}</span>
+                <span class="log-tag ${getTagClass(tag)}">${tag}</span>
+                <span class="log-message">${cleanMessage}</span>
+            `;
+
+            logContainer.appendChild(entry);
+
+            // Keep max 500 entries
+            while (logContainer.children.length > 501) {
+                logContainer.removeChild(logContainer.children[1]);
+            }
+
+            if (autoScroll) {
+                scrollToBottom();
+            }
+        }
+
+        function clearLogs() {
+            logContainer.innerHTML = '';
+            msgCount = 0;
+            combatCount = 0;
+            document.getElementById('msgCount').textContent = '0';
+            document.getElementById('combatCount').textContent = '0';
+        }
+
+        function scrollToBottom() {
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // Auto-scroll detection
+        logContainer.addEventListener('scroll', () => {
+            const threshold = 100;
+            autoScroll = logContainer.scrollTop + logContainer.clientHeight >= logContainer.scrollHeight - threshold;
+        });
+
+        // Connect to SSE
+        function connect() {
+            const badge = document.getElementById('statusBadge');
+            const statusText = document.getElementById('statusText');
+
+            const evtSource = new EventSource('/events');
+
+            evtSource.onopen = () => {
+                badge.className = 'status-badge connected';
+                statusText.textContent = 'מחובר';
+            };
+
+            evtSource.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'log') {
+                        addLog(data.message);
+                    } else if (data.type === 'info') {
+                        document.getElementById('botName').textContent = data.botName || '-';
+                        document.getElementById('serverName').textContent = data.server || '-';
+                    }
+                } catch (e) {
+                    addLog(event.data);
+                }
+            };
+
+            evtSource.onerror = () => {
+                badge.className = 'status-badge disconnected';
+                statusText.textContent = 'מנותק - מנסה שוב...';
+                evtSource.close();
+                setTimeout(connect, 3000);
+            };
+        }
+
+        connect();
+    </script>
+</body>
+</html>

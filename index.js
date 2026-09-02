@@ -2,12 +2,70 @@ const mineflayer = require('mineflayer');
 const { pathfinder, Movements, goals } = require('mineflayer-pathfinder');
 const pvp = require('mineflayer-pvp').plugin;
 const collectBlock = require('mineflayer-collectblock').plugin;
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// ============ DASHBOARD SERVER ============
+const DASHBOARD_PORT = 3001;
+let sseClients = [];
+
+function startDashboard() {
+    const server = http.createServer((req, res) => {
+        if (req.url === '/events') {
+            // SSE endpoint
+            res.writeHead(200, {
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-cache',
+                'Connection': 'keep-alive',
+                'Access-Control-Allow-Origin': '*'
+            });
+            sseClients.push(res);
+            req.on('close', () => {
+                sseClients = sseClients.filter(c => c !== res);
+            });
+            // Send bot info
+            const info = JSON.stringify({ type: 'info', botName: config.username, server: config.host });
+            res.write(`data: ${info}\n\n`);
+        } else {
+            // Serve dashboard.html
+            const htmlPath = path.join(__dirname, 'dashboard.html');
+            fs.readFile(htmlPath, 'utf8', (err, data) => {
+                if (err) {
+                    res.writeHead(500);
+                    res.end('Error loading dashboard');
+                    return;
+                }
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                res.end(data);
+            });
+        }
+    });
+    server.listen(DASHBOARD_PORT, () => {
+        console.log(`[Dashboard] http://localhost:${DASHBOARD_PORT}`);
+    });
+}
+
+function sendToClients(message) {
+    const data = JSON.stringify({ type: 'log', message });
+    sseClients.forEach(client => {
+        try { client.write(`data: ${data}\n\n`); } catch (e) { }
+    });
+}
+
+// Wrap console.log to also send to dashboard
+const originalLog = console.log;
+console.log = function (...args) {
+    originalLog.apply(console, args);
+    const message = args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ');
+    sendToClients(message);
+};
 
 // ============ CONFIG ============
 const config = {
     host: 'LbTn.aternos.me',
     port: 25565,
-    username: process.env.BOT_USERNAME || ['dream', 'tibi2', 'ninja'],
+    username: process.env.BOT_USERNAME || 'yoyoboom22',
     auth: 'offline',
     version: false
 };
@@ -15,7 +73,10 @@ const config = {
 const LEADER_NAME = 'ofir1235';
 
 // NPCs or entities to ignore (won't attack these)
-const IGNORE_NAMES = new Set(['1146']);
+const IGNORE_NAMES = new Set(['1146', '1082', '1263']);
+
+// If true, bot will NOT attack other players — only hostile mobs
+const PASSIVE_TO_PLAYERS = false;
 
 // Passive mobs - don't attack these
 const PASSIVE_MOBS = new Set([
@@ -54,12 +115,18 @@ const FRIENDS = new Set(
 
 function isEnemy(entity, botUsername) {
     if (!entity || !entity.isValid) return false;
-    // Skip ignored NPCs
+    // Skip ignored NPCs - check all name fields
     const eName = entity.username || entity.name || '';
-    if (IGNORE_NAMES.has(eName)) return false;
+    const displayName = entity.displayName || '';
+    if (IGNORE_NAMES.has(eName) || IGNORE_NAMES.has(displayName)) return false;
+    // Skip entities with numeric names (bots/NPCs)
+    if (/^\d+$/.test(eName) || /^\d+$/.test(displayName)) return false;
     // Skip friendly bots
     if (entity.type === 'player' && FRIENDS.has(entity.username)) return false;
+    // Only attack hostile mobs
     if (isHostile(entity)) return true;
+    // If passive mode — don't attack players at all
+    if (PASSIVE_TO_PLAYERS) return false;
     if (entity.type === 'player' &&
         entity.username !== LEADER_NAME &&
         entity.username !== botUsername) return true;
@@ -68,7 +135,7 @@ function isEnemy(entity, botUsername) {
 
 // ============ BOT ============
 function createBot() {
-    console.log(`[Main] Connecting to ${config.host}:${config.port} as ${config.username}...`);
+    console.log(`[ראשי] מתחבר ל-${config.host}:${config.port} בתור ${config.username}...`);
     const bot = mineflayer.createBot(config);
 
     bot.loadPlugin(pathfinder);
@@ -79,8 +146,8 @@ function createBot() {
     let lastAction = 0;
 
     bot.once('spawn', () => {
-        console.log('[Main] Bot spawned!');
-        console.log(`[Main] Health: ${bot.health}, Food: ${bot.food}`);
+        console.log('[ראשי] הבוט נכנס למשחק!');
+        console.log(`[ראשי] חיים: ${bot.health}, אוכל: ${bot.food}`);
 
         const defaultMove = new Movements(bot);
         bot.pathfinder.setMovements(defaultMove);
@@ -90,9 +157,9 @@ function createBot() {
 
         // ---- Equip best gear (non-blocking, fire-and-forget) ----
         function tryEquipGear() {
-            console.log('[Gear] Checking inventory for gear...');
+            console.log('[ציוד] בודק ציוד בתיק...');
             const items = bot.inventory.items();
-            console.log(`[Gear] Found ${items.length} items: ${items.map(i => i.name).join(', ')}`);
+            console.log(`[ציוד] נמצאו ${items.length} פריטים: ${items.map(i => i.name).join(', ')}`);
 
             const swords = ['netherite_sword', 'diamond_sword', 'iron_sword', 'stone_sword', 'wooden_sword'];
             const armorMap = {
@@ -110,7 +177,7 @@ function createBot() {
                 if (item) {
                     setTimeout(() => {
                         bot.equip(item, 'hand').then(() => {
-                            console.log(`[Gear] ⚔️ Equipped ${name}!`);
+                            console.log(`[ציוד] ⚔️ צויד עם ${name}!`);
                         }).catch(() => { });
                     }, delay);
                     delay += 500;
@@ -124,7 +191,7 @@ function createBot() {
                     if (item) {
                         setTimeout(() => {
                             bot.equip(item, slot).then(() => {
-                                console.log(`[Gear] 🛡️ Equipped ${name}!`);
+                                console.log(`[ציוד] 🛡️ צויד עם ${name}!`);
                             }).catch(() => { });
                         }, delay);
                         delay += 500;
@@ -137,7 +204,7 @@ function createBot() {
             if (shield) {
                 setTimeout(() => {
                     bot.equip(shield, 'off-hand').then(() => {
-                        console.log('[Gear] 🛡️ Equipped shield!');
+                        console.log('[ציוד] 🛡️ צויד עם מגן!');
                     }).catch(() => { });
                 }, delay);
             }
@@ -171,7 +238,7 @@ function createBot() {
                 const pos = bot.entity.position;
                 const tx = pos.x + (Math.random() - 0.5) * 24;
                 const tz = pos.z + (Math.random() - 0.5) * 24;
-                console.log(`[Wander] Going to ${tx.toFixed(0)}, ${tz.toFixed(0)}`);
+                console.log(`[שוטט] הולך ל-${tx.toFixed(0)}, ${tz.toFixed(0)}`);
                 bot.pathfinder.setGoal(new goals.GoalNear(tx, pos.y, tz, 2), true);
             }
         }, 7000);
@@ -193,11 +260,11 @@ function createBot() {
                 // --- Update guard target ---
                 if (leader) {
                     if (!guardTarget) {
-                        console.log(`[Guard] 🛡️ Found leader ${LEADER_NAME}! Guarding.`);
+                        console.log(`[שמירה] 🛡️ מצאתי את המנהיג ${LEADER_NAME}! שומר עליו.`);
                     }
                     guardTarget = leader;
                 } else if (guardTarget && !guardTarget.isValid) {
-                    console.log('[Guard] Leader left. Returning to solo mode.');
+                    console.log('[שמירה] המנהיג עזב. חוזר למצב עצמאי.');
                     guardTarget = null;
                 }
 
@@ -223,7 +290,7 @@ function createBot() {
 
                     if (threat && !bot.pvp.target) {
                         const name = threat.username || threat.name || '???';
-                        console.log(`[Guard] ⚔️ Attacking "${name}" near leader!`);
+                        console.log(`[שמירה] ⚔️ תוקף את "${name}" ליד המנהיג!`);
                         bot.pvp.attack(threat);
                     }
                     return;
@@ -237,7 +304,7 @@ function createBot() {
 
                 if (enemy && !bot.pvp.target) {
                     const name = enemy.username || enemy.name || '???';
-                    console.log(`[Solo] ⚔️ Attacking "${name}"`);
+                    console.log(`[עצמאי] ⚔️ תוקף את "${name}"`);
                     bot.pathfinder.setGoal(null);
                     bot.pvp.attack(enemy);
                 }
@@ -249,12 +316,12 @@ function createBot() {
 
         // ---- Combat events ----
         bot.on('stoppedAttacking', () => {
-            console.log('[Combat] Target down or lost.');
+            console.log('[קרב] היעד הושמד או אבד.');
         });
 
         bot.on('health', () => {
             if (bot.health <= 6) {
-                console.log(`[Health] ❤️ Low: ${bot.health.toFixed(1)}`);
+                console.log(`[בריאות] ❤️ נמוך: ${bot.health.toFixed(1)}`);
             }
         });
 
@@ -570,13 +637,14 @@ function createBot() {
     });
 
     // ---- Connection events ----
-    bot.on('login', () => console.log('[Main] Logged in.'));
-    bot.on('kicked', (reason) => console.log(`[Main] Kicked: ${JSON.stringify(reason)}`));
-    bot.on('error', (err) => console.log(`[Main] Error: ${err.message}`));
+    bot.on('login', () => console.log('[ראשי] התחברתי!'));
+    bot.on('kicked', (reason) => console.log(`[ראשי] נזרקתי מהשרת: ${JSON.stringify(reason)}`));
+    bot.on('error', (err) => console.log(`[ראשי] שגיאה: ${err.message}`));
     bot.on('end', () => {
-        console.log('[Main] Disconnected. Reconnecting in 5s...');
+        console.log('[ראשי] התנתקתי. מתחבר מחדש בעוד 5 שניות...');
         setTimeout(createBot, 5000);
     });
 }
 
+startDashboard();
 createBot();

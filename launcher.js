@@ -4,7 +4,7 @@ const path = require('path');
 // ============ CONFIGURATION ============
 // Option 1 (string): All bots get this name + number: 'dream' → dream1, dream2, dream3
 // Option 2 (array): Each bot gets its own name. If not enough names, last one gets numbers.
-const BOT_NAMES = 'dream';
+const BOT_NAMES = ["haravNissim", "HamoraLea", "ItzikLeGeula"]
 // Example array: const BOT_NAMES = ['dream', 'ofir', 'Ninja'];
 
 const count = parseInt(process.argv[2]) || 1;
@@ -49,6 +49,7 @@ async function launch() {
                 BOT_USERNAME: username,
                 BOT_FRIENDS: allNames
             },
+            execArgv: ['--max-old-space-size=512'],
             stdio: ['pipe', 'pipe', 'pipe', 'ipc']
         });
 
