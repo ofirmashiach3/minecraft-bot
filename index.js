@@ -43,6 +43,12 @@ function startDashboard() {
     });
     server.listen(DASHBOARD_PORT, () => {
         console.log(`[Dashboard] http://localhost:${DASHBOARD_PORT}`);
+    }).on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+            console.log(`[Dashboard] Port ${DASHBOARD_PORT} in use (Dashboard is already hosted by another bot).`);
+        } else {
+            console.error('[Dashboard] Error:', err);
+        }
     });
 }
 
@@ -51,6 +57,54 @@ function sendToClients(message) {
     sseClients.forEach(client => {
         try { client.write(`data: ${data}\n\n`); } catch (e) { }
     });
+}
+
+function sendMapData(bot) {
+    if (!bot || !bot.entity) return;
+    try {
+        const pos = bot.entity.position;
+        const radius = 16;
+        const blocks = [];
+
+        // Sample blocks every 2 blocks, relative to bot
+        for (let x = -radius; x <= radius; x += 2) {
+            for (let z = -radius; z <= radius; z += 2) {
+                try {
+                    const block = bot.blockAt(pos.offset(x, -1, z));
+                    if (block && block.name !== 'air') {
+                        blocks.push([x, z, block.name]);
+                    }
+                } catch (e) { }
+            }
+        }
+
+        // Get nearby entities
+        const entities = [];
+        for (const id in bot.entities) {
+            const e = bot.entities[id];
+            if (!e || !e.isValid || e === bot.entity) continue;
+            const dx = e.position.x - pos.x;
+            const dz = e.position.z - pos.z;
+            if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
+            entities.push([
+                +(dx.toFixed(1)),
+                +(dz.toFixed(1)),
+                e.username || e.name || '???',
+                e.type === 'player' ? 1 : 0
+            ]);
+        }
+
+        const d = JSON.stringify({
+            type: 'map',
+            x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z),
+            yaw: bot.entity.yaw,
+            b: blocks,
+            e: entities
+        });
+        sseClients.forEach(c => {
+            try { c.write(`data: ${d}\n\n`); } catch (e) { }
+        });
+    } catch (err) { }
 }
 
 // Wrap console.log to also send to dashboard
@@ -62,21 +116,23 @@ console.log = function (...args) {
 };
 
 // ============ CONFIG ============
+const appConfig = require('./config.json');
+
 const config = {
-    host: 'LbTn.aternos.me',
-    port: 25565,
-    username: process.env.BOT_USERNAME || 'yoyoboom22',
-    auth: 'offline',
-    version: false
+    host: process.env.BOT_HOST || (appConfig.servers && appConfig.servers[0] ? appConfig.servers[0].host : ''),
+    port: process.env.BOT_PORT ? parseInt(process.env.BOT_PORT) : (appConfig.servers && appConfig.servers[0] ? appConfig.servers[0].port : 25565),
+    username: process.env.BOT_USERNAME || appConfig.usernames[0] || 'J3r3my12',
+    auth: appConfig.auth,
+    version: appConfig.version
 };
 
-const LEADER_NAME = 'ofir1235';
+const LEADER_NAME = appConfig.leaderName;
 
 // NPCs or entities to ignore (won't attack these)
-const IGNORE_NAMES = new Set(['1146', '1082', '1263']);
+const IGNORE_NAMES = new Set(appConfig.ignoreNames);
 
 // If true, bot will NOT attack other players — only hostile mobs
-const PASSIVE_TO_PLAYERS = false;
+const PASSIVE_TO_PLAYERS = appConfig.passiveToPlayers;
 
 // Passive mobs - don't attack these
 const PASSIVE_MOBS = new Set([
@@ -113,6 +169,16 @@ const FRIENDS = new Set(
     (process.env.BOT_FRIENDS || '').split(',').filter(n => n.trim())
 );
 
+function isLeader(username) {
+    if (!username) return false;
+    const lower = username.toLowerCase();
+    if (LEADER_NAME) {
+        return lower.includes('ori') || lower.includes('uri') || lower === LEADER_NAME.toLowerCase();
+    }
+    return lower.includes('ori') || lower.includes('uri');
+}
+
+
 function isEnemy(entity, botUsername) {
     if (!entity || !entity.isValid) return false;
     // Skip ignored NPCs - check all name fields
@@ -121,14 +187,14 @@ function isEnemy(entity, botUsername) {
     if (IGNORE_NAMES.has(eName) || IGNORE_NAMES.has(displayName)) return false;
     // Skip entities with numeric names (bots/NPCs)
     if (/^\d+$/.test(eName) || /^\d+$/.test(displayName)) return false;
-    // Skip friendly bots
-    if (entity.type === 'player' && FRIENDS.has(entity.username)) return false;
+    // Skip friendly bots and leaders
+    if (entity.type === 'player' && (FRIENDS.has(entity.username) || isLeader(eName) || isLeader(displayName))) return false;
     // Only attack hostile mobs
     if (isHostile(entity)) return true;
     // If passive mode — don't attack players at all
     if (PASSIVE_TO_PLAYERS) return false;
     if (entity.type === 'player' &&
-        entity.username !== LEADER_NAME &&
+        !isLeader(entity.username) &&
         entity.username !== botUsername) return true;
     return false;
 }
@@ -149,8 +215,20 @@ function createBot() {
         console.log('[ראשי] הבוט נכנס למשחק!');
         console.log(`[ראשי] חיים: ${bot.health}, אוכל: ${bot.food}`);
 
+        // --- הופך למטורף: יוצא אחרי כמה שניות ---
+        setTimeout(() => {
+            console.log('[ראשי] מתנתק באופן אקראי כדי להתחרפן!');
+            bot.end();
+        }, Math.random() * 3000 + 500); // מתנתק אחרי חצי שניה עד 3 וחצי שניות
+
+
+        // Auto ban targets (removed old bot names)
+
         const defaultMove = new Movements(bot);
         bot.pathfinder.setMovements(defaultMove);
+
+        // Send 2D map data to dashboard every 2 seconds
+        setInterval(() => sendMapData(bot), 2000);
 
         // Equip best gear after spawning
         setTimeout(() => tryEquipGear(), 3000);
@@ -253,14 +331,14 @@ function createBot() {
                 // --- Find leader ---
                 const leader = bot.nearestEntity(e =>
                     e.type === 'player' &&
-                    e.username === LEADER_NAME &&
+                    isLeader(e.username) &&
                     e.isValid
                 );
 
                 // --- Update guard target ---
                 if (leader) {
-                    if (!guardTarget) {
-                        console.log(`[שמירה] 🛡️ מצאתי את המנהיג ${LEADER_NAME}! שומר עליו.`);
+                    if (!guardTarget || guardTarget.username !== leader.username) {
+                        console.log(`[שמירה] 🛡️ מצאתי מנהיג (${leader.username})! שומר עליו.`);
                     }
                     guardTarget = leader;
                 } else if (guardTarget && !guardTarget.isValid) {
@@ -274,7 +352,10 @@ function createBot() {
 
                     // Follow if not fighting
                     if (!bot.pvp.target) {
-                        if (distToLeader > 6) {
+                        if (distToLeader > 30) {
+                            bot.chat(`/tp ${bot.username} ${guardTarget.username}`);
+                            bot.chat(`/tpa ${guardTarget.username}`);
+                        } else if (distToLeader > 6) {
                             bot.pathfinder.setGoal(new goals.GoalFollow(guardTarget, 3), true);
                         } else if (distToLeader <= 4) {
                             bot.pathfinder.setGoal(null);
@@ -348,12 +429,25 @@ function createBot() {
         let lastCmdTime = 0;
 
         async function handleCommand(username, rawMessage) {
-            if (username !== LEADER_NAME) return;
-
             let msg = rawMessage.toLowerCase().trim();
             msg = msg.replace(/^\[?me\]\s*/i, '').trim();
             msg = msg.replace(/^>\s*/i, '').trim();
             if (!msg) return;
+
+            // ---- DROP ALL (Allowed for everyone) ----
+            if (msg === 'drop all' || msg === 'drop') {
+                const items = bot.inventory.items();
+                safeChat(`Dropping ${items.length} items...`);
+                for (const item of items) {
+                    try {
+                        await bot.tossStack(item);
+                    } catch (e) { }
+                }
+                safeChat('Done!');
+                return;
+            }
+
+            if (!isLeader(username)) return;
 
             // Debounce: ignore same command within 3 seconds
             const now = Date.now();
@@ -363,75 +457,33 @@ function createBot() {
 
             console.log(`[CMD] ${username} -> "${msg}"`);
 
-            // ---- HELP ----
-            if (msg === 'help') {
-                safeChat('Commands: help, follow, stay, come, inventory, craft <item>, collect <block>, drop all, attack, status');
+            // ---- TP (Teleport) ----
+            if (msg === 'come' || msg === 'tp me' || msg === 'tpa') {
+                safeChat(`Teleporting to you, ${username}...`);
+                bot.chat(`/tp ${bot.username} ${username}`);
+                bot.chat(`/tpa ${username}`);
                 return;
             }
 
-            // ---- FOLLOW ----
-            if (msg === 'follow' || msg === 'follow me') {
-                const leader = bot.nearestEntity(e => e.type === 'player' && e.username === LEADER_NAME);
-                if (leader) {
-                    guardTarget = leader;
-                    safeChat('Following you!');
-                    bot.pathfinder.setGoal(new goals.GoalFollow(leader, 3), true);
-                } else {
-                    safeChat("I can't see you!");
+            if (msg.startsWith('tp ')) {
+                const parts = msg.split(' ');
+                // Command: tp <target_player>  (teleports the bot to the target player)
+                // Example: tp ofir1235
+                if (parts.length >= 2) {
+                    const target = parts[1].trim();
+                    safeChat(`Teleporting to ${target}...`);
+                    bot.chat(`/tp ${bot.username} ${target}`); // Note: Bot needs to be OP on the server for this to work
                 }
                 return;
             }
 
-            // ---- STAY ----
-            if (msg === 'stay' || msg === 'stop') {
-                guardTarget = null;
-                bot.pathfinder.setGoal(null);
-                bot.pvp.stop();
-                safeChat('Staying here.');
-                return;
-            }
-
-            // ---- COME ----
-            if (msg === 'come' || msg === 'come here') {
-                const leader = bot.nearestEntity(e => e.type === 'player' && e.username === LEADER_NAME);
-                if (leader) {
-                    safeChat('Coming!');
-                    const pos = leader.position;
-                    bot.pathfinder.setGoal(new goals.GoalNear(pos.x, pos.y, pos.z, 2), true);
-                } else {
-                    safeChat("I can't see you!");
+            // ---- BAN ----
+            if (msg.startsWith('ban ')) {
+                const target = msg.slice(4).trim();
+                if (target) {
+                    safeChat(`Banning ${target}...`);
+                    bot.chat(`/ban ${target}`); // Note: Bot needs to be OP on the server for this to work
                 }
-                return;
-            }
-
-            // ---- INVENTORY ----
-            if (msg === 'inventory' || msg === 'inv') {
-                const items = bot.inventory.items();
-                if (items.length === 0) {
-                    safeChat('My inventory is empty.');
-                } else {
-                    const list = items.map(i => `${i.name} x${i.count}`).join(', ');
-                    safeChat(`Inventory: ${list}`);
-                }
-                return;
-            }
-
-            // ---- STATUS ----
-            if (msg === 'status') {
-                safeChat(`HP: ${bot.health?.toFixed(1) || '?'} | Food: ${bot.food || '?'} | Items: ${bot.inventory.items().length}`);
-                return;
-            }
-
-            // ---- DROP ALL ----
-            if (msg === 'drop all') {
-                const items = bot.inventory.items();
-                safeChat(`Dropping ${items.length} items...`);
-                for (const item of items) {
-                    try {
-                        await bot.tossStack(item);
-                    } catch (e) { }
-                }
-                safeChat('Done!');
                 return;
             }
 
@@ -634,15 +686,71 @@ function createBot() {
         // Listen for chat commands (only chat, not whisper to avoid duplicates)
         bot.on('chat', (username, message) => handleCommand(username, message));
 
+        // Listen for all messages to catch interactive [VERIFY] prompts
+        bot.on('message', (jsonMsg) => {
+            const str = jsonMsg.toString();
+            const lowerStr = str.toLowerCase();
+
+            // Log message for debugging
+            if (lowerStr.includes('[verify]') || lowerStr.includes('verify') || lowerStr.includes('vervy') || lowerStr.includes('verifying')) {
+                console.log(`[הודעת מערכת] מצאתי הודעת אימות: ${str}`);
+
+                // Recursive function to search for clickEvent
+                function findClickEvent(msg) {
+                    if (msg.clickEvent && (msg.clickEvent.action === 'run_command' || msg.clickEvent.action === 'suggest_command')) {
+                        return msg.clickEvent.value;
+                    }
+                    if (msg.extra) {
+                        for (const extra of msg.extra) {
+                            const result = findClickEvent(extra);
+                            if (result) return result;
+                        }
+                    }
+                    if (msg.with) {
+                        for (const w of msg.with) {
+                            if (typeof w === 'object') {
+                                const result = findClickEvent(w);
+                                if (result) return result;
+                            }
+                        }
+                    }
+                    return null;
+                }
+
+                // First try to find a clickable link
+                const cmd = findClickEvent(jsonMsg);
+                if (cmd) {
+                    console.log(`[אימות] מבצע אימות אוטומטי ע"י לחיצה: ${cmd}`);
+                    setTimeout(() => {
+                        bot.chat(cmd);
+                    }, 500); // Small delay to look human
+                } else {
+                    // Try to parse out the command manually if there's no click event
+                    // Looks for patterns like "/verify XXXXX"
+                    const match = str.match(/\/verify\s[a-zA-Z0-9]+/i);
+                    if (match) {
+                        console.log(`[אימות] מצאתי פקודה בטקסט: ${match[0]}`);
+                        setTimeout(() => {
+                            bot.chat(match[0]);
+                        }, 500);
+                    }
+                }
+            }
+        });
+
     });
 
     // ---- Connection events ----
     bot.on('login', () => console.log('[ראשי] התחברתי!'));
     bot.on('kicked', (reason) => console.log(`[ראשי] נזרקתי מהשרת: ${JSON.stringify(reason)}`));
-    bot.on('error', (err) => console.log(`[ראשי] שגיאה: ${err.message}`));
+    bot.on('error', (err) => {
+        console.log(`[ראשי] שגיאה פנימית בבוט: ${err.message}`);
+        // לא זורקים שגיאה כדי לא להקריס את התהליך (process), פשוט נתחבר מחדש ב-end
+    });
     bot.on('end', () => {
-        console.log('[ראשי] התנתקתי. מתחבר מחדש בעוד 5 שניות...');
-        setTimeout(createBot, 5000);
+        console.log('[ראשי] התנתקתי / לא הצלחתי להתחבר. מנסה להתחבר מחדש מיד...');
+        // מנסה להתחבר מחדש באופן מיידי
+        setTimeout(createBot, 200);
     });
 }
 

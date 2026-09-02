@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,36 +17,34 @@
             font-family: 'Rubik', sans-serif;
             background: #0a0a1a;
             color: #e0e0e0;
-            min-height: 100vh;
+            height: 100vh;
             direction: rtl;
+            overflow: hidden;
         }
 
         .header {
-            background: linear-gradient(135deg, #1a1a3e 0%, #0d0d2b 100%);
+            background: linear-gradient(135deg, #1a1a3e, #0d0d2b);
             border-bottom: 1px solid rgba(100, 100, 255, 0.2);
-            padding: 20px 30px;
+            padding: 12px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            backdrop-filter: blur(10px);
         }
 
         .header h1 {
-            font-size: 1.6em;
+            font-size: 1.3em;
             background: linear-gradient(135deg, #64b5f6, #ce93d8);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            background-clip: text;
         }
 
         .status-badge {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 8px 16px;
+            padding: 6px 14px;
             border-radius: 20px;
-            font-size: 0.9em;
-            font-weight: 500;
+            font-size: 0.8em;
         }
 
         .status-badge.connected {
@@ -78,14 +77,33 @@
         }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.5
+            }
+        }
+
+        .main-layout {
+            display: flex;
+            height: calc(100vh - 50px);
+        }
+
+        .logs-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid rgba(100, 100, 255, 0.15);
         }
 
         .stats-bar {
             display: flex;
-            gap: 15px;
-            padding: 15px 30px;
+            gap: 8px;
+            padding: 8px 15px;
             background: rgba(20, 20, 50, 0.8);
             border-bottom: 1px solid rgba(100, 100, 255, 0.1);
             flex-wrap: wrap;
@@ -94,126 +112,129 @@
         .stat-card {
             background: rgba(30, 30, 70, 0.6);
             border: 1px solid rgba(100, 100, 255, 0.15);
-            border-radius: 12px;
-            padding: 12px 20px;
-            min-width: 120px;
+            border-radius: 8px;
+            padding: 6px 12px;
+            min-width: 80px;
             text-align: center;
         }
 
         .stat-card .label {
-            font-size: 0.75em;
+            font-size: 0.65em;
             color: #888;
-            margin-bottom: 4px;
         }
 
         .stat-card .value {
-            font-size: 1.2em;
+            font-size: 1em;
             font-weight: 600;
             color: #64b5f6;
         }
 
         .log-container {
-            padding: 20px 30px;
-            max-height: calc(100vh - 200px);
+            flex: 1;
+            padding: 8px 15px;
             overflow-y: auto;
-            scroll-behavior: smooth;
         }
 
         .log-entry {
             display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            padding: 10px 16px;
-            margin-bottom: 6px;
-            border-radius: 10px;
+            gap: 8px;
+            padding: 6px 10px;
+            margin-bottom: 3px;
+            border-radius: 6px;
             background: rgba(20, 20, 50, 0.5);
             border: 1px solid rgba(100, 100, 255, 0.08);
-            animation: slideIn 0.3s ease-out;
             direction: rtl;
             text-align: right;
-        }
-
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
+            font-size: 0.85em;
         }
 
         .log-time {
-            font-size: 0.75em;
+            font-size: 0.7em;
             color: #666;
             white-space: nowrap;
-            min-width: 65px;
             font-family: monospace;
             direction: ltr;
-            text-align: left;
         }
 
         .log-tag {
-            font-size: 0.8em;
+            font-size: 0.7em;
             font-weight: 600;
-            padding: 2px 10px;
-            border-radius: 6px;
+            padding: 2px 6px;
+            border-radius: 5px;
             white-space: nowrap;
-            min-width: 60px;
-            text-align: center;
         }
 
         .log-message {
             flex: 1;
             word-break: break-word;
-            line-height: 1.5;
+            line-height: 1.3;
         }
 
-        /* Tag colors */
-        .tag-main { background: rgba(100, 181, 246, 0.2); color: #64b5f6; }
-        .tag-guard { background: rgba(129, 199, 132, 0.2); color: #81c784; }
-        .tag-combat { background: rgba(239, 83, 80, 0.2); color: #ef5350; }
-        .tag-gear { background: rgba(255, 183, 77, 0.2); color: #ffb74d; }
-        .tag-health { background: rgba(244, 67, 54, 0.2); color: #e57373; }
-        .tag-wander { background: rgba(206, 147, 216, 0.2); color: #ce93d8; }
-        .tag-solo { background: rgba(255, 138, 101, 0.2); color: #ff8a65; }
-        .tag-cmd { background: rgba(77, 208, 225, 0.2); color: #4dd0e1; }
-        .tag-error { background: rgba(244, 67, 54, 0.3); color: #ef5350; }
-        .tag-kick { background: rgba(255, 87, 34, 0.3); color: #ff7043; }
+        .tag-main {
+            background: rgba(100, 181, 246, 0.2);
+            color: #64b5f6;
+        }
 
-        .log-entry.error-entry {
+        .tag-guard {
+            background: rgba(129, 199, 132, 0.2);
+            color: #81c784;
+        }
+
+        .tag-combat {
+            background: rgba(239, 83, 80, 0.2);
+            color: #ef5350;
+        }
+
+        .tag-gear {
+            background: rgba(255, 183, 77, 0.2);
+            color: #ffb74d;
+        }
+
+        .tag-health {
+            background: rgba(244, 67, 54, 0.2);
+            color: #e57373;
+        }
+
+        .tag-wander {
+            background: rgba(206, 147, 216, 0.2);
+            color: #ce93d8;
+        }
+
+        .tag-solo {
+            background: rgba(255, 138, 101, 0.2);
+            color: #ff8a65;
+        }
+
+        .error-entry {
             background: rgba(244, 67, 54, 0.08);
             border-color: rgba(244, 67, 54, 0.2);
         }
 
-        .log-entry.kick-entry {
+        .kick-entry {
             background: rgba(255, 87, 34, 0.08);
             border-color: rgba(255, 87, 34, 0.2);
         }
 
-        .log-entry.success-entry {
+        .success-entry {
             background: rgba(76, 175, 80, 0.08);
             border-color: rgba(76, 175, 80, 0.2);
         }
 
         .controls {
-            position: fixed;
-            bottom: 20px;
-            left: 20px;
+            padding: 6px 15px;
             display: flex;
-            gap: 10px;
+            gap: 6px;
+            background: rgba(20, 20, 50, 0.5);
+            border-top: 1px solid rgba(100, 100, 255, 0.1);
         }
 
         .btn {
-            padding: 10px 20px;
+            padding: 6px 12px;
             border: none;
-            border-radius: 10px;
+            border-radius: 6px;
             cursor: pointer;
-            font-family: 'Rubik', sans-serif;
-            font-size: 0.85em;
-            font-weight: 500;
-            transition: all 0.2s;
+            font-family: 'Rubik';
+            font-size: 0.75em;
         }
 
         .btn-clear {
@@ -222,57 +243,84 @@
             border: 1px solid rgba(244, 67, 54, 0.3);
         }
 
-        .btn-clear:hover {
-            background: rgba(244, 67, 54, 0.3);
-        }
-
         .btn-scroll {
             background: rgba(100, 181, 246, 0.2);
             color: #64b5f6;
             border: 1px solid rgba(100, 181, 246, 0.3);
         }
 
-        .btn-scroll:hover {
-            background: rgba(100, 181, 246, 0.3);
-        }
-
-        .empty-state {
+        .map-panel {
+            width: 50%;
             display: flex;
             flex-direction: column;
+            background: #080818;
+        }
+
+        .panel-header {
+            padding: 8px 15px;
+            background: rgba(20, 20, 50, 0.8);
+            border-bottom: 1px solid rgba(100, 100, 255, 0.1);
+            display: flex;
             align-items: center;
-            justify-content: center;
-            height: 50vh;
-            color: #555;
+            justify-content: space-between;
         }
 
-        .empty-state .icon {
-            font-size: 4em;
-            margin-bottom: 20px;
+        .panel-header h2 {
+            font-size: 0.95em;
+            color: #ce93d8;
         }
 
-        .empty-state p {
-            font-size: 1.1em;
+        .bot-coords {
+            font-size: 0.75em;
+            color: #888;
+            direction: ltr;
         }
 
-        /* Scrollbar */
+        .map-wrap {
+            flex: 1;
+            position: relative;
+        }
+
+        #mapCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .map-legend {
+            display: flex;
+            gap: 8px;
+            padding: 6px 12px;
+            flex-wrap: wrap;
+            background: rgba(20, 20, 50, 0.8);
+            border-top: 1px solid rgba(100, 100, 255, 0.1);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.65em;
+            color: #888;
+        }
+
+        .legend-color {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
         .log-container::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        .log-container::-webkit-scrollbar-track {
-            background: rgba(20, 20, 50, 0.3);
+            width: 5px;
         }
 
         .log-container::-webkit-scrollbar-thumb {
             background: rgba(100, 100, 255, 0.3);
-            border-radius: 4px;
-        }
-
-        .log-container::-webkit-scrollbar-thumb:hover {
-            background: rgba(100, 100, 255, 0.5);
+            border-radius: 3px;
         }
     </style>
 </head>
+
 <body>
     <div class="header">
         <h1>🤖 דאשבורד בוט מיינקראפט</h1>
@@ -281,172 +329,217 @@
             <span id="statusText">מחכה לחיבור...</span>
         </div>
     </div>
-
-    <div class="stats-bar">
-        <div class="stat-card">
-            <div class="label">הודעות</div>
-            <div class="value" id="msgCount">0</div>
+    <div class="main-layout">
+        <div class="logs-panel">
+            <div class="stats-bar">
+                <div class="stat-card">
+                    <div class="label">הודעות</div>
+                    <div class="value" id="msgCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">קרבות</div>
+                    <div class="value" id="combatCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">בוט</div>
+                    <div class="value" id="botName">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">שרת</div>
+                    <div class="value" id="serverName">-</div>
+                </div>
+            </div>
+            <div class="log-container" id="logContainer">
+                <div id="emptyState" style="text-align:center;padding:40px;color:#555">📋 מחכה להודעות...</div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-clear" onclick="clearLogs()">🗑️ נקה</button>
+                <button class="btn btn-scroll" onclick="logContainer.scrollTop=logContainer.scrollHeight">⬇️
+                    למטה</button>
+            </div>
         </div>
-        <div class="stat-card">
-            <div class="label">קרבות</div>
-            <div class="value" id="combatCount">0</div>
-        </div>
-        <div class="stat-card">
-            <div class="label">שם הבוט</div>
-            <div class="value" id="botName">-</div>
-        </div>
-        <div class="stat-card">
-            <div class="label">שרת</div>
-            <div class="value" id="serverName">-</div>
+        <div class="map-panel">
+            <div class="panel-header">
+                <h2>🗺️ רדאר</h2>
+                <span class="bot-coords" id="botCoords">X: 0 Y: 0 Z: 0</span>
+            </div>
+            <div class="map-wrap"><canvas id="mapCanvas"></canvas></div>
+            <div class="map-legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#FFD700"></div>⭐ בוט
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#FF4444"></div>👤 שחקן
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#FF8800"></div>👾 מוב
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#4CAF50"></div>דשא
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#2196F3"></div>מים
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#9E9E9E"></div>אבן
+                </div>
+            </div>
         </div>
     </div>
-
-    <div class="log-container" id="logContainer">
-        <div class="empty-state" id="emptyState">
-            <div class="icon">🤖</div>
-            <p>מחכה להודעות מהבוט...</p>
-            <p style="font-size: 0.8em; margin-top: 10px; color: #444;">וודא שהבוט רץ עם npm run start</p>
-        </div>
-    </div>
-
-    <div class="controls">
-        <button class="btn btn-clear" onclick="clearLogs()">🗑️ נקה</button>
-        <button class="btn btn-scroll" onclick="scrollToBottom()">⬇️ גלול למטה</button>
-    </div>
-
     <script>
-        let msgCount = 0;
-        let combatCount = 0;
-        let autoScroll = true;
-
         const logContainer = document.getElementById('logContainer');
-        const emptyState = document.getElementById('emptyState');
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+        let msgCount = 0, combatCount = 0;
 
-        // Translation map
-        const translations = {
-            // Tags
-            'ראשי': 'main',
-            'ציוד': 'gear',
-            'שמירה': 'guard',
-            'קרב': 'combat',
-            'בריאות': 'health',
-            'שוטט': 'wander',
-            'עצמאי': 'solo',
+        // Block colors
+        const BC = {
+            'grass_block': '#4CAF50', 'short_grass': '#66BB6A', 'tall_grass': '#66BB6A',
+            'dirt': '#8D6E4E', 'coarse_dirt': '#7D5E3E', 'farmland': '#6D4E2E',
+            'stone': '#9E9E9E', 'cobblestone': '#8A8A8A', 'deepslate': '#555',
+            'andesite': '#888', 'diorite': '#C8C8C8', 'granite': '#A06040',
+            'sand': '#E8D68C', 'gravel': '#AAA098', 'water': '#2196F3', 'lava': '#FF5722',
+            'oak_log': '#6B4226', 'spruce_log': '#3E2816', 'birch_log': '#D4C9A8',
+            'oak_planks': '#B8945A', 'oak_leaves': '#2E7D32', 'spruce_leaves': '#1B5E20',
+            'snow': '#F5F5F5', 'ice': '#B3E5FC', 'bedrock': '#333', 'obsidian': '#1A0530',
+            'chest': '#C68E17', 'torch': '#FFD54F', 'netherrack': '#6B1010',
         };
+        function bc(n) {
+            if (BC[n]) return BC[n];
+            if (n.includes('log') || n.includes('wood')) return '#6B4226';
+            if (n.includes('leaves')) return '#2E7D32';
+            if (n.includes('plank')) return '#B8945A';
+            if (n.includes('stone') || n.includes('brick')) return '#9E9E9E';
+            if (n.includes('sand')) return '#E8D68C';
+            if (n.includes('dirt') || n.includes('mud')) return '#8D6E4E';
+            if (n.includes('grass') || n.includes('fern')) return '#4CAF50';
+            if (n.includes('water')) return '#2196F3';
+            if (n.includes('ore')) return '#A09080';
+            return '#5C527F';
+        }
 
-        function getTagClass(tag) {
-            const t = tag.toLowerCase();
-            if (t.includes('ראשי') || t.includes('main')) return 'tag-main';
-            if (t.includes('שמירה') || t.includes('guard')) return 'tag-guard';
-            if (t.includes('קרב') || t.includes('combat')) return 'tag-combat';
-            if (t.includes('ציוד') || t.includes('gear')) return 'tag-gear';
-            if (t.includes('בריאות') || t.includes('health')) return 'tag-health';
-            if (t.includes('שוטט') || t.includes('wander')) return 'tag-wander';
-            if (t.includes('עצמאי') || t.includes('solo')) return 'tag-solo';
-            if (t.includes('cmd') || t.includes('פקודה')) return 'tag-cmd';
+        // Draw map - called once per data update, no animation loop
+        function drawMap(d) {
+            const wrap = canvas.parentElement;
+            canvas.width = wrap.clientWidth;
+            canvas.height = wrap.clientHeight;
+            const w = canvas.width, h = canvas.height;
+            const s = Math.min(w, h) / 36;
+            const cx = w / 2, cy = h / 2;
+
+            ctx.fillStyle = '#0f0f2a';
+            ctx.fillRect(0, 0, w, h);
+
+            // Blocks
+            for (const b of d.b) {
+                ctx.fillStyle = bc(b[2]);
+                ctx.fillRect(cx + b[0] * s - s, cy + b[1] * s - s, s * 2, s * 2);
+            }
+
+            // Entities [dx, dz, name, isPlayer]
+            for (const e of d.e) {
+                const ex = cx + e[0] * s, ey = cy + e[1] * s;
+                const isP = e[3] === 1, r = isP ? s * 0.7 : s * 0.5;
+
+                ctx.fillStyle = isP ? '#FF4444' : '#FF8800';
+                ctx.beginPath(); ctx.arc(ex, ey, r, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+                // Name label
+                ctx.font = 'bold 12px Rubik';
+                ctx.textAlign = 'center';
+                const nm = e[2], tw = ctx.measureText(nm).width;
+                ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                ctx.fillRect(ex - tw / 2 - 3, ey - r - 18, tw + 6, 16);
+                ctx.fillStyle = isP ? '#FF6666' : '#FFAA44';
+                ctx.fillText(nm, ex, ey - r - 4);
+            }
+
+            // Bot (center diamond)
+            const bs = s * 1.2;
+            ctx.fillStyle = '#FFD700';
+            ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - bs); ctx.lineTo(cx + bs, cy);
+            ctx.lineTo(cx, cy + bs); ctx.lineTo(cx - bs, cy);
+            ctx.closePath(); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+            // Direction
+            if (d.yaw != null) {
+                const al = s * 3;
+                ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx - Math.sin(d.yaw) * al, cy - Math.cos(d.yaw) * al);
+                ctx.stroke();
+            }
+
+            document.getElementById('botCoords').textContent = `X: ${d.x}  Y: ${d.y}  Z: ${d.z}`;
+        }
+
+        // Logs
+        function getTag(t) {
+            if (t.includes('ראשי')) return 'tag-main';
+            if (t.includes('שמירה')) return 'tag-guard';
+            if (t.includes('קרב')) return 'tag-combat';
+            if (t.includes('ציוד')) return 'tag-gear';
+            if (t.includes('בריאות')) return 'tag-health';
+            if (t.includes('שוטט')) return 'tag-wander';
+            if (t.includes('עצמאי')) return 'tag-solo';
             return 'tag-main';
         }
-
-        function getEntryClass(message) {
-            if (message.includes('נזרק') || message.includes('kicked') || message.includes('banned')) return 'kick-entry';
-            if (message.includes('שגיאה') || message.includes('error')) return 'error-entry';
-            if (message.includes('התחבר') || message.includes('נכנס') || message.includes('logged')) return 'success-entry';
+        function getEC(m) {
+            if (m.includes('נזרק') || m.includes('banned')) return 'kick-entry';
+            if (m.includes('שגיאה')) return 'error-entry';
+            if (m.includes('התחבר') || m.includes('נכנס')) return 'success-entry';
             return '';
         }
-
-        function addLog(message) {
-            if (emptyState) emptyState.style.display = 'none';
-
+        function addLog(msg) {
+            const es = document.getElementById('emptyState');
+            if (es) es.style.display = 'none';
             msgCount++;
             document.getElementById('msgCount').textContent = msgCount;
-
-            if (message.includes('תוקף') || message.includes('Attacking')) {
-                combatCount++;
-                document.getElementById('combatCount').textContent = combatCount;
-            }
-
-            // Parse tag from message like [ראשי] or [Main]
-            const tagMatch = message.match(/\[([^\]]+)\]/);
-            const tag = tagMatch ? tagMatch[1] : 'מידע';
-            const cleanMessage = message.replace(/\[[^\]]+\]\s*/, '');
-
-            const now = new Date();
-            const time = now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-            const entry = document.createElement('div');
-            entry.className = `log-entry ${getEntryClass(message)}`;
-
-            entry.innerHTML = `
-                <span class="log-time">${time}</span>
-                <span class="log-tag ${getTagClass(tag)}">${tag}</span>
-                <span class="log-message">${cleanMessage}</span>
-            `;
-
-            logContainer.appendChild(entry);
-
-            // Keep max 500 entries
-            while (logContainer.children.length > 501) {
-                logContainer.removeChild(logContainer.children[1]);
-            }
-
-            if (autoScroll) {
-                scrollToBottom();
-            }
+            if (msg.includes('תוקף')) { combatCount++; document.getElementById('combatCount').textContent = combatCount; }
+            const tm = msg.match(/\[([^\]]+)\]/);
+            const tag = tm ? tm[1] : 'מידע';
+            const clean = msg.replace(/\[[^\]]+\]\s*/, '');
+            const time = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const el = document.createElement('div');
+            el.className = `log-entry ${getEC(msg)}`;
+            el.innerHTML = `<span class="log-time">${time}</span><span class="log-tag ${getTag(tag)}">${tag}</span><span class="log-message">${clean}</span>`;
+            logContainer.appendChild(el);
+            while (logContainer.children.length > 200) logContainer.removeChild(logContainer.children[0]);
+            logContainer.scrollTop = logContainer.scrollHeight;
         }
-
         function clearLogs() {
-            logContainer.innerHTML = '';
-            msgCount = 0;
-            combatCount = 0;
+            logContainer.innerHTML = ''; msgCount = 0; combatCount = 0;
             document.getElementById('msgCount').textContent = '0';
             document.getElementById('combatCount').textContent = '0';
         }
 
-        function scrollToBottom() {
-            logContainer.scrollTop = logContainer.scrollHeight;
-        }
-
-        // Auto-scroll detection
-        logContainer.addEventListener('scroll', () => {
-            const threshold = 100;
-            autoScroll = logContainer.scrollTop + logContainer.clientHeight >= logContainer.scrollHeight - threshold;
-        });
-
-        // Connect to SSE
+        // SSE
         function connect() {
             const badge = document.getElementById('statusBadge');
-            const statusText = document.getElementById('statusText');
-
-            const evtSource = new EventSource('/events');
-
-            evtSource.onopen = () => {
-                badge.className = 'status-badge connected';
-                statusText.textContent = 'מחובר';
-            };
-
-            evtSource.onmessage = (event) => {
+            const st = document.getElementById('statusText');
+            const es = new EventSource('/events');
+            es.onopen = () => { badge.className = 'status-badge connected'; st.textContent = 'מחובר'; };
+            es.onmessage = (ev) => {
                 try {
-                    const data = JSON.parse(event.data);
-                    if (data.type === 'log') {
-                        addLog(data.message);
-                    } else if (data.type === 'info') {
-                        document.getElementById('botName').textContent = data.botName || '-';
-                        document.getElementById('serverName').textContent = data.server || '-';
+                    const d = JSON.parse(ev.data);
+                    if (d.type === 'log') addLog(d.message);
+                    else if (d.type === 'info') {
+                        document.getElementById('botName').textContent = d.botName || '-';
+                        document.getElementById('serverName').textContent = d.server || '-';
                     }
-                } catch (e) {
-                    addLog(event.data);
-                }
+                    else if (d.type === 'map') drawMap(d);
+                } catch (e) { addLog(ev.data); }
             };
-
-            evtSource.onerror = () => {
-                badge.className = 'status-badge disconnected';
-                statusText.textContent = 'מנותק - מנסה שוב...';
-                evtSource.close();
-                setTimeout(connect, 3000);
-            };
+            es.onerror = () => { badge.className = 'status-badge disconnected'; st.textContent = 'מנותק...'; es.close(); setTimeout(connect, 3000); };
         }
-
         connect();
     </script>
 </body>
+
 </html>

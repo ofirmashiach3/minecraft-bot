@@ -1,13 +1,24 @@
 const { fork } = require('child_process');
 const path = require('path');
+const appConfig = require('./config.json');
 
 // ============ CONFIGURATION ============
 // Option 1 (string): All bots get this name + number: 'dream' → dream1, dream2, dream3
 // Option 2 (array): Each bot gets its own name. If not enough names, last one gets numbers.
-const BOT_NAMES = ["haravNissim", "HamoraLea", "ItzikLeGeula"]
-// Example array: const BOT_NAMES = ['dream', 'ofir', 'Ninja'];
 
-const count = parseInt(process.argv[2]) || 1;
+// Read command line arguments for specific bot names
+const cliArgs = process.argv.slice(2);
+let BOT_NAMES = [];
+
+if (cliArgs.length > 0 && isNaN(parseInt(cliArgs[0]))) {
+    // If we passed names like "npm run bots myBot anotherBot"
+    BOT_NAMES = cliArgs;
+} else {
+    // Fallback to the config list
+    BOT_NAMES = appConfig.usernames;
+}
+
+const count = BOT_NAMES.length;
 
 // Generate usernames
 function generateUsernames(count) {
@@ -39,48 +50,65 @@ console.log(`\n🤖 Launching ${count} bot(s): ${usernames.join(', ')}\n`);
 const children = [];
 
 async function launch() {
-    for (let i = 0; i < count; i++) {
-        const username = usernames[i];
-        console.log(`  [Launcher] Starting bot #${i + 1}: ${username}`);
+    const servers = appConfig.servers || [{ host: appConfig.host, port: appConfig.port }];
 
-        const child = fork(path.join(__dirname, 'index.js'), [], {
-            env: {
-                ...process.env,
-                BOT_USERNAME: username,
-                BOT_FRIENDS: allNames
-            },
-            execArgv: ['--max-old-space-size=512'],
-            stdio: ['pipe', 'pipe', 'pipe', 'ipc']
-        });
+    for (const server of servers) {
+        console.log(`\n🚀 Launching bots for server: ${server.host}:${server.port}\n`);
 
-        child.stdout.on('data', (data) => {
-            const lines = data.toString().split('\n').filter(l => l.trim());
-            lines.forEach(line => console.log(`[${username}] ${line}`));
-        });
+        for (let i = 0; i < count; i++) {
+            const username = usernames[i];
+            const botLogName = `${username}@${server.port}`;
+            console.log(`  [Launcher] Starting bot #${i + 1}: ${username} on ${server.host}:${server.port}`);
 
-        child.stderr.on('data', (data) => {
-            const lines = data.toString().split('\n').filter(l => l.trim());
-            lines.forEach(line => {
-                if (line.includes('DeprecationWarning')) return;
-                if (line.includes('trace-deprecation')) return;
-                if (line.includes('physicTick')) return;
-                console.error(`[${username}] ${line}`);
-            });
-        });
+            function startBotProcess() {
+                const child = fork(path.join(__dirname, 'index.js'), [], {
+                    env: {
+                        ...process.env,
+                        BOT_USERNAME: username,
+                        BOT_FRIENDS: allNames,
+                        BOT_HOST: server.host,
+                        BOT_PORT: server.port
+                    },
+                    execArgv: ['--max-old-space-size=512'],
+                    stdio: ['pipe', 'pipe', 'pipe', 'ipc']
+                });
 
-        child.on('exit', (code) => {
-            console.log(`[${username}] Process exited with code ${code}`);
-        });
+                child.stdout.on('data', (data) => {
+                    const lines = data.toString().split('\n').filter(l => l.trim());
+                    lines.forEach(line => console.log(`[${botLogName}] ${line}`));
+                });
 
-        children.push(child);
+                child.stderr.on('data', (data) => {
+                    const lines = data.toString().split('\n').filter(l => l.trim());
+                    lines.forEach(line => {
+                        if (line.includes('DeprecationWarning')) return;
+                        if (line.includes('trace-deprecation')) return;
+                        if (line.includes('physicTick')) return;
+                        console.error(`[${botLogName}] ${line}`);
+                    });
+                });
 
-        // 5 second gap between launches to avoid throttling
-        if (i < count - 1) {
-            await new Promise(r => setTimeout(r, 5000));
+                child.on('exit', (code) => {
+                    console.log(`[${botLogName}] Process exited with code ${code}. Restarting in 1s...`);
+                    // מנקה את הילד הישן מהמערך
+                    const idx = children.indexOf(child);
+                    if (idx > -1) children.splice(idx, 1);
+
+                    // מריץ מחדש אחרי שניה למקרה של קריסת תהליך (Process crash)
+                    setTimeout(() => startBotProcess(), 1000);
+                });
+
+                children.push(child);
+            }
+
+            startBotProcess();
+
+            // 10 second gap between launches to avoid throttling and start them faster
+            await new Promise(r => setTimeout(r, 10000));
         }
     }
 
-    console.log(`\n✅ All ${count} bots launched! Press Ctrl+C to stop all.\n`);
+    console.log(`\n✅ All ${children.length} bots launched! Press Ctrl+C to stop all.\n`);
 }
 
 process.on('SIGINT', () => {

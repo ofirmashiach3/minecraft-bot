@@ -10,7 +10,7 @@ class Combat {
         this.maxViewDistance = 32;
         this.retreatHealth = 8; // 4 hearts
         this.lastScanTime = 0;
-        this.protectedPlayerName = 'ofir1235';
+        this.protectedPlayerName = '';
         this.guardTarget = null;
         this.isProcessing = false;
         this.currentGoal = null;
