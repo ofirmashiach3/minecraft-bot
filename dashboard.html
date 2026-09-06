@@ -152,14 +152,33 @@
         ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
         ::-webkit-scrollbar-thumb { background: rgba(69, 162, 158, 0.5); border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: rgba(69, 162, 158, 0.8); }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 1000; opacity: 0; transition: opacity 0.3s; }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal-content { background: var(--panel-bg); backdrop-filter: blur(15px); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px; width: 90%; max-width: 500px; color: white; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: translateY(-20px); transition: transform 0.3s; }
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 15px; }
+        .modal-header h2 { font-size: 1.3em; margin: 0; color: #ffda79; display: flex; align-items: center; gap: 10px;}
+        .close-btn { background: none; border: none; color: #aaa; font-size: 1.5em; cursor: pointer; transition: color 0.2s; }
+        .close-btn:hover { color: #ff5252; }
+        .cmd-grid { display: grid; gap: 10px; }
+        .cmd-item { background: rgba(0,0,0,0.3); padding: 10px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; }
+        .cmd-title { font-weight: 600; color: #66fcf1; margin-bottom: 4px; }
+        .cmd-desc { font-size: 0.85em; color: #bbb; line-height: 1.4; }
     </style>
 </head>
 <body>
     <div class="header glass-panel">
         <h1><i class="fas fa-robot"></i> דאשבורד שליטה בבוט</h1>
-        <div id="statusBadge" class="status-badge disconnected">
-            <div class="status-dot"></div>
-            <span id="statusText">מחכה לחיבור...</span>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <button id="toggleBotBtn" class="btn" style="background: rgba(76, 175, 80, 0.2); color: #81c784; border: 1px solid rgba(76, 175, 80, 0.4);" onclick="toggleBot()"><i class="fas fa-power-off"></i> כיבוי בוטים</button>
+            <button class="btn" style="background: rgba(102, 252, 241, 0.2); color: #66fcf1; border: 1px solid rgba(102, 252, 241, 0.4);" onclick="openBotsModal()"><i class="fas fa-list"></i> רשימת בוטים</button>
+            <button class="btn" style="background: rgba(255, 218, 121, 0.2); color: #ffda79; border: 1px solid rgba(255, 218, 121, 0.4);" onclick="openModal()"><i class="fas fa-terminal"></i> פקודות בוט</button>
+            <div id="statusBadge" class="status-badge disconnected">
+                <div class="status-dot"></div>
+                <span id="statusText">מחכה לחיבור...</span>
+            </div>
         </div>
     </div>
 
@@ -167,6 +186,24 @@
         <!-- Control Panel -->
         <div class="panel glass-panel">
             <div class="panel-title"><i class="fas fa-heartbeat"></i> חיים ושליטה</div>
+            
+            <div class="bot-management" style="margin-bottom: 15px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+                <div style="margin-bottom: 10px; display: flex; gap: 5px;">
+                    <select id="botSelector" class="add-input" style="flex: 1;">
+                        <option value="all">כל הבוטים</option>
+                    </select>
+                </div>
+                <div class="add-input-group" style="margin-bottom: 0;">
+                    <input type="text" id="spawnInput" class="add-input" placeholder="שם לבוט חדש..." onkeypress="if(event.key==='Enter') spawnBot()">
+                    <button class="btn btn-add" style="background: #4caf50;" onclick="spawnBot()"><i class="fas fa-robot"></i> צור</button>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 15px; display: flex; justify-content: center;">
+                <button id="pvpToggleBtn" class="btn" style="width: 100%; background: rgba(69, 162, 158, 0.2); color: var(--accent); border: 1px solid var(--border-color);" onclick="togglePvpMode()">
+                    <i class="fas fa-shield-alt"></i> שלום עולמי (הבוטים חברים)
+                </button>
+            </div>
             
             <div class="vitals">
                 <span class="vital-label">חיים</span>
@@ -237,16 +274,134 @@
         </div>
     </div>
 
+    <!-- Modal -->
+    <div class="modal-overlay" id="cmdModal" onclick="if(event.target===this) closeModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-terminal"></i> פקודות צ'אט לבוט</h2>
+                <button class="close-btn" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="cmd-grid">
+                <div class="cmd-item">
+                    <span class="cmd-title">בוא / come</span>
+                    <span class="cmd-desc">קורא לבוט אליך וגורם לו לעקוב אחריך (tpa).</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">עצור / stop</span>
+                    <span class="cmd-desc">מבטל את המעקב והבוט עומד במקום.</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">תקוף / kill</span>
+                    <span class="cmd-desc">הבוט מתכונן לעזור לך לתקוף (תרביץ כדי להראות לו למי).</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">תזרוק הכל / drop all</span>
+                    <span class="cmd-desc">הבוט זורק את כל החפצים שיש לו בתיק לרצפה.</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">קפוץ / jump</span>
+                    <span class="cmd-desc">הבוט קופץ במקום (טוב בשביל תשומת לב).</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">תישן / sleep</span>
+                    <span class="cmd-desc">הבוט מחפש מיטה קרובה והולך לישון כדי להעביר את הלילה.</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">הצטייד / gear up</span>
+                    <span class="cmd-desc">הבוט הולך אוטומטית לחטוב עצים, מכין קרפטינג טייבל וחרב.</span>
+                </div>
+                <div class="cmd-item">
+                    <span class="cmd-title">תגיד [טקסט]</span>
+                    <span class="cmd-desc">הבוט יחזור על הטקסט שתכתוב לו.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bots List Modal -->
+    <div class="modal-overlay" id="botsModal" onclick="if(event.target===this) closeBotsModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-users"></i> רשימת בוטים ומנהיגות</h2>
+                <button class="close-btn" onclick="closeBotsModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="botsModalList" class="list-container" style="max-height: 300px;">
+                <!-- Bot items will go here -->
+            </div>
+            <div style="margin-top:10px; font-size:0.85em; color:#bbb;">
+                <i class="fas fa-info-circle"></i> בוט שנבחר כמנהיג יקבל ליווי והגנה משאר הבוטים.
+            </div>
+        </div>
+    </div>
+
     <script>
+        function openModal() {
+            document.getElementById('cmdModal').classList.add('active');
+        }
+        function closeModal() {
+            document.getElementById('cmdModal').classList.remove('active');
+        }
+        function openBotsModal() {
+            document.getElementById('botsModal').classList.add('active');
+        }
+        function closeBotsModal() {
+            document.getElementById('botsModal').classList.remove('active');
+        }
+
         // API Functions
+        let isBotRunningLocal = true;
+
+        async function toggleBot() {
+            try {
+                const endpoint = isBotRunningLocal ? '/api/stop' : '/api/start';
+                await fetch(endpoint, { method: 'POST' });
+            } catch(e) { console.error('Toggle failed', e); }
+        }
+
+        function updateBotToggleState(status) {
+            const btn = document.getElementById('toggleBotBtn');
+            if (status === 'started') {
+                isBotRunningLocal = true;
+                btn.innerHTML = '<i class="fas fa-power-off"></i> כיבוי בוט';
+                btn.style.background = 'rgba(76, 175, 80, 0.2)';
+                btn.style.color = '#81c784';
+                btn.style.borderColor = 'rgba(76, 175, 80, 0.4)';
+            } else {
+                isBotRunningLocal = false;
+                btn.innerHTML = '<i class="fas fa-play"></i> הדלקת בוט';
+                btn.style.background = 'rgba(244, 67, 54, 0.2)';
+                btn.style.color = '#ff5252';
+                btn.style.borderColor = 'rgba(244, 67, 54, 0.4)';
+            }
+        }
+
         async function sendCommand(command) {
             try {
+                const target = document.getElementById('botSelector').value;
                 await fetch('/api/command', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ command })
+                    body: JSON.stringify({ command, target })
                 });
             } catch(e) { console.error('Command failed', e); }
+        }
+
+        async function spawnBot() {
+            const input = document.getElementById('spawnInput');
+            const botName = input.value.trim();
+            if (!botName) return;
+            try {
+                const res = await fetch('/api/spawn', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ botName })
+                });
+                if (res.ok) {
+                    input.value = '';
+                } else {
+                    alert('שגיאה: שם הבוט כבר קיים או לא תקין.');
+                }
+            } catch (e) { console.error('Spawn failed', e); }
         }
 
         async function updateList(action, inputId) {
@@ -277,12 +432,72 @@
             } catch(e) { console.error('List update failed', e); }
         }
 
+        let cachedFriends = [];
+        let cachedEnemies = [];
+        let currentFollowTarget = null;
+        let currentLeader = null;
+        let currentActiveBots = [];
+
+        async function setLeader(name) {
+            try {
+                await fetch('/api/leader', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+            } catch(e) { console.error('Leader failed', e); }
+        }
+
+        let globalPvpMode = false;
+        async function togglePvpMode() {
+            try {
+                await fetch('/api/pvp', { method: 'POST' });
+            } catch(e) { console.error('PvP toggle failed', e); }
+        }
+
+        function updatePvpModeUI(mode) {
+            globalPvpMode = mode;
+            const btn = document.getElementById('pvpToggleBtn');
+            if (mode) {
+                btn.innerHTML = '<i class="fas fa-crosshairs"></i> מצב מלחמה (כולם על כולם!)';
+                btn.style.background = 'rgba(244, 67, 54, 0.2)';
+                btn.style.color = '#ff5252';
+                btn.style.borderColor = 'rgba(244, 67, 54, 0.4)';
+            } else {
+                btn.innerHTML = '<i class="fas fa-shield-alt"></i> שלום עולמי (הבוטים חברים)';
+                btn.style.background = 'rgba(69, 162, 158, 0.2)';
+                btn.style.color = '#45a29e';
+                btn.style.borderColor = 'rgba(69, 162, 158, 0.4)';
+            }
+        }
+
+        async function toggleFollow(name) {
+            const newTarget = currentFollowTarget === name ? null : name;
+            try {
+                const res = await fetch('/api/follow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: newTarget })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    currentFollowTarget = data.followTarget;
+                    renderLists(cachedFriends, cachedEnemies);
+                }
+            } catch(e) { console.error('Follow failed', e); }
+        }
+
         function renderLists(friends, enemies) {
+            cachedFriends = friends;
+            cachedEnemies = enemies;
             const fl = document.getElementById('friendsList');
             fl.innerHTML = friends.map(f => `
                 <div class="list-item">
                     <span>${f}</span>
-                    <button class="btn-remove" onclick="removeList('removeFriend', '${f}')"><i class="fas fa-times"></i></button>
+                    <div>
+                        <button class="btn-remove" style="color: ${currentFollowTarget === f ? '#66fcf1' : '#aaa'}; margin-left: 5px;" onclick="toggleFollow('${f}')" title="עקוב/שמור"><i class="fas fa-eye"></i></button>
+                        <button class="btn-remove" onclick="removeList('removeFriend', '${f}')"><i class="fas fa-times"></i></button>
+                    </div>
                 </div>`).join('');
             
             const el = document.getElementById('enemiesList');
@@ -291,6 +506,34 @@
                     <span>${e}</span>
                     <button class="btn-remove" onclick="removeList('removeEnemy', '${e}')"><i class="fas fa-times"></i></button>
                 </div>`).join('');
+        }
+
+        function renderActiveBotsList() {
+            const modalList = document.getElementById('botsModalList');
+            if (currentActiveBots.length === 0) {
+                modalList.innerHTML = '<div style="padding: 10px; text-align: center; color: #777;">אין בוטים מחוברים כרגע</div>';
+                return;
+            }
+            modalList.innerHTML = currentActiveBots.map(b => `
+                <div class="list-item" style="cursor: pointer;" onclick="document.getElementById('botSelector').value='${b}'; closeBotsModal();">
+                    <span>${b} ${currentLeader === b ? '<span style="color:#ffda79; margin-right: 5px;"><i class="fas fa-crown"></i> מנהיג</span>' : ''}</span>
+                    <div style="display:flex; gap: 8px;">
+                        <button class="btn" style="background: transparent; color: ${currentLeader === b ? '#ffda79' : '#45a29e'}; font-size: 0.9em; border: 1px solid currentColor; padding: 2px 8px; border-radius: 4px;" onclick="event.stopPropagation(); setLeader('${b}')">הפוך למנהיג</button>
+                        <button class="btn-remove" onclick="event.stopPropagation(); killBot('${b}')" title="מחק בוט"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function killBot(botName) {
+            if(!confirm('למחוק את הבוט ' + botName + '?')) return;
+            try {
+                await fetch('/api/kill', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ botName })
+                });
+            } catch(e) { console.error('Kill failed', e); }
         }
 
         // Fetch initial lists
@@ -435,6 +678,32 @@
                     else if (d.type === 'map') drawMap(d);
                     else if (d.type === 'health') updateVitals(d.health, d.food);
                     else if (d.type === 'lists') renderLists(d.friends, d.enemies);
+                    else if (d.type === 'follow') {
+                        currentFollowTarget = d.followTarget;
+                        renderLists(cachedFriends, cachedEnemies);
+                    }
+                    else if (d.type === 'activeBots') {
+                        currentActiveBots = d.bots;
+                        const sel = document.getElementById('botSelector');
+                        const currentVal = sel.value;
+                        sel.innerHTML = '<option value="all">כל הבוטים</option>' + 
+                                        d.bots.map(b => `<option value="${b}">${b}</option>`).join('');
+                        if (d.bots.includes(currentVal) || currentVal === 'all') sel.value = currentVal;
+                        renderActiveBotsList();
+                    }
+                    else if (d.type === 'leader') {
+                        currentLeader = d.leaderName;
+                        renderActiveBotsList();
+                    }
+                    else if (d.type === 'pvpMode') {
+                        updatePvpModeUI(d.mode);
+                    }
+                    else if (d.type === 'status') {
+                        updateBotToggleState(d.status);
+                        if (d.status === 'stopped') {
+                            document.getElementById('botName').textContent = '- כיבוי -';
+                        }
+                    }
                 } catch (e) { }
             };
             

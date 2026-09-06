@@ -60,7 +60,7 @@ function startDashboard() {
                     res.writeHead(200, { 'Content-Type': 'application/json' });
                     res.end(listData);
                     // Broadcast to other clients
-                    sseClients.forEach(c => { try { c.write(`data: ${JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) })}\n\n`); } catch(e){} });
+                    broadcastToClients(JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) }));
                 } catch (e) {
                     res.writeHead(400);
                     res.end(JSON.stringify({ error: 'Bad request' }));
@@ -115,11 +115,18 @@ function startDashboard() {
     });
 }
 
+function broadcastToClients(dataStr) {
+    if (process.send) {
+        try { process.send({ type: 'sse', data: dataStr }); } catch(e){}
+    }
+    sseClients.forEach(c => {
+        try { c.write(`data: ${dataStr}\n\n`); } catch(e){}
+    });
+}
+
 function sendToClients(message) {
     const data = JSON.stringify({ type: 'log', message });
-    sseClients.forEach(client => {
-        try { client.write(`data: ${data}\n\n`); } catch (e) { }
-    });
+    broadcastToClients(data);
 }
 
 function sendMapData(bot) {
@@ -164,9 +171,7 @@ function sendMapData(bot) {
             b: blocks,
             e: entities
         });
-        sseClients.forEach(c => {
-            try { c.write(`data: ${d}\n\n`); } catch (e) { }
-        });
+        broadcastToClients(d);
     } catch (err) { }
 }
 
@@ -189,13 +194,14 @@ const config = {
     version: appConfig.version
 };
 
-const LEADER_NAME = appConfig.leaderName;
+let LEADER_NAME = appConfig.leaderName;
+let FOLLOW_TARGET = null;
 
 // NPCs or entities to ignore (won't attack these)
 const IGNORE_NAMES = new Set(appConfig.ignoreNames);
 
 // If true, bot will NOT attack other players — only hostile mobs
-const PASSIVE_TO_PLAYERS = appConfig.passiveToPlayers;
+let PASSIVE_TO_PLAYERS = appConfig.passiveToPlayers;
 
 // Passive mobs - don't attack these
 const PASSIVE_MOBS = new Set([
@@ -233,13 +239,33 @@ let FRIENDS = new Set(
 );
 let ENEMIES = new Set();
 
+const listsFile = path.join(__dirname, 'lists.json');
+try {
+    if (fs.existsSync(listsFile)) {
+        const data = JSON.parse(fs.readFileSync(listsFile, 'utf8'));
+        if (data.friends) data.friends.forEach(f => FRIENDS.add(f));
+        if (data.enemies) data.enemies.forEach(e => ENEMIES.add(e));
+    }
+} catch (e) {}
+
+function saveLists() {
+    try {
+        fs.writeFileSync(listsFile, JSON.stringify({
+            friends: Array.from(FRIENDS),
+            enemies: Array.from(ENEMIES)
+        }, null, 2));
+    } catch (e) {}
+}
+
 function isLeader(username) {
     if (!username) return false;
     const lower = username.toLowerCase();
-    if (LEADER_NAME) {
-        return lower.includes('ori') || lower.includes('uri') || lower === LEADER_NAME.toLowerCase();
+    if (LEADER_NAME && lower === LEADER_NAME.toLowerCase()) return true;
+    if (FOLLOW_TARGET && lower === FOLLOW_TARGET.toLowerCase()) return true;
+    for (const f of FRIENDS) {
+        if (f.toLowerCase() === lower) return true;
     }
-    return lower.includes('ori') || lower.includes('uri');
+    return lower.includes('ori') || lower.includes('uri') || lower.includes('shake');
 }
 
 
@@ -280,7 +306,7 @@ function createBot() {
 
     bot.on('health', () => {
         const hData = JSON.stringify({ type: 'health', health: bot.health, food: bot.food });
-        sseClients.forEach(c => { try { c.write(`data: ${hData}\n\n`); } catch(e){} });
+        broadcastToClients(hData);
     });
 
     bot.on('entityHurt', (entity) => {
@@ -291,7 +317,7 @@ function createBot() {
                     ENEMIES.add(attacker.username);
                     console.log(`[קרב] הותקפתי! מוסיף את ${attacker.username} לרשימת האויבים ותוקף חזרה!`);
                     const lData = JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) });
-                    sseClients.forEach(c => { try { c.write(`data: ${lData}\n\n`); } catch(e){} });
+                    broadcastToClients(lData);
                 }
                 bot.pvp.attack(attacker);
             }
@@ -540,14 +566,14 @@ function createBot() {
         let lastCmd = '';
         let lastCmdTime = 0;
 
-        async function handleCommand(username, rawMessage) {
+        async function handleCommand(username, rawMessage, force = false) {
             let msg = rawMessage.toLowerCase().trim();
             msg = msg.replace(/^\[?me\]\s*/i, '').trim();
             msg = msg.replace(/^>\s*/i, '').trim();
             if (!msg) return;
 
             // ---- DROP ALL (Allowed for everyone) ----
-            if (msg === 'drop all' || msg === 'drop') {
+            if (msg === 'drop all' || msg === 'drop' || msg === 'תזרוק הכל') {
                 const items = bot.inventory.items();
                 safeChat(`Dropping ${items.length} items...`);
                 for (const item of items) {
@@ -559,7 +585,7 @@ function createBot() {
                 return;
             }
 
-            if (!isLeader(username)) return;
+            if (!force && !isLeader(username)) return;
 
             // Debounce: ignore same command within 3 seconds
             const now = Date.now();
@@ -569,8 +595,43 @@ function createBot() {
 
             console.log(`[CMD] ${username} -> "${msg}"`);
 
+            // ---- STOP ----
+            if (msg === 'stop' || msg === 'עצור') {
+                bot.pathfinder.setGoal(null);
+                bot.clearControlStates();
+                safeChat('עצרתי!');
+                return;
+            }
+
+            // ---- JUMP ----
+            if (msg === 'jump' || msg === 'קפוץ') {
+                bot.setControlState('jump', true);
+                setTimeout(() => bot.setControlState('jump', false), 1000);
+                safeChat('קופץ!');
+                return;
+            }
+
+            // ---- SLEEP ----
+            if (msg === 'sleep' || msg === 'תישן') {
+                const bed = bot.findBlock({
+                    matching: block => bot.isABed(block),
+                    maxDistance: 10
+                });
+                if (bed) {
+                    try {
+                        await bot.sleep(bed);
+                        safeChat('לילה טוב!');
+                    } catch (err) {
+                        safeChat(`לא מצליח לישון: ${err.message}`);
+                    }
+                } else {
+                    safeChat('אין מיטה קרובה.');
+                }
+                return;
+            }
+
             // ---- TP (Teleport) ----
-            if (msg === 'come' || msg === 'tp me' || msg === 'tpa') {
+            if (msg === 'come' || msg === 'tp me' || msg === 'tpa' || msg === 'בוא') {
                 safeChat(`Teleporting to you, ${username}...`);
                 bot.chat(`/tp ${bot.username} ${username}`);
                 bot.chat(`/tpa ${username}`);
@@ -600,7 +661,7 @@ function createBot() {
             }
 
             // ---- ATTACK ----
-            if (msg === 'attack') {
+            if (msg === 'attack' || msg === 'kill' || msg === 'תקוף') {
                 const enemy = bot.nearestEntity(e =>
                     isEnemy(e, bot.username) &&
                     e.position.distanceTo(bot.entity.position) < 16
@@ -677,7 +738,7 @@ function createBot() {
             }
 
             // ---- GEAR UP (auto-gather + craft sword) ----
-            if (msg === 'gear up' || msg === 'get gear' || msg === 'make sword') {
+            if (msg === 'gear up' || msg === 'get gear' || msg === 'make sword' || msg === 'הצטייד') {
                 safeChat('Starting gear up! Looking for trees...');
                 try {
                     const mcData = require('minecraft-data')(bot.version);
@@ -797,6 +858,38 @@ function createBot() {
 
         // Listen for chat commands (only chat, not whisper to avoid duplicates)
         bot.on('chat', (username, message) => handleCommand(username, message));
+
+        if (process.send) {
+            process.on('message', (msg) => {
+                if (msg.type === 'command' && currentBot) {
+                    if (msg.command.startsWith('/')) {
+                        currentBot.chat(msg.command);
+                    } else {
+                        handleCommand(currentBot.username, msg.command, true);
+                    }
+                }
+                if (msg.type === 'setLeader') {
+                    LEADER_NAME = msg.name;
+                }
+                if (msg.type === 'follow') {
+                    FOLLOW_TARGET = msg.name;
+                }
+                if (msg.type === 'listAction') {
+                    if (msg.action === 'addFriend') FRIENDS.add(msg.name);
+                    if (msg.action === 'removeFriend') FRIENDS.delete(msg.name);
+                    if (msg.action === 'addEnemy') ENEMIES.add(msg.name);
+                    if (msg.action === 'removeEnemy') ENEMIES.delete(msg.name);
+                    saveLists();
+                    broadcastToClients(JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) }));
+                }
+                if (msg.type === 'getLists') {
+                    broadcastToClients(JSON.stringify({ type: 'lists', friends: Array.from(FRIENDS), enemies: Array.from(ENEMIES) }));
+                }
+                if (msg.type === 'setPvpMode') {
+                    PASSIVE_TO_PLAYERS = !msg.mode;
+                }
+            });
+        }
 
         // Listen for all messages to catch interactive [VERIFY] prompts
         bot.on('message', (jsonMsg) => {
